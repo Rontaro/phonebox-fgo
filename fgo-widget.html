@@ -19,20 +19,25 @@
   const PAGE = 'fgo';   // the FGO page's id (add_page.py fills it in)
 
   const LANG = 'en';         // 'en' or 'it' (add_page.py --lang)
+  const REGION = 'NA';       // the game server: 'NA' or 'JP' (add_page.py --region)
   const IMG_PROXY = true;    // small copies of the banners through wsrv.nl (add_page.py --no-proxy turns it off)
   const STR = {
     en: { d: 'd', wd: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], from: 'from ', until: 'until ', coming: 'coming',
-      summons: 'Summons', gallery: 'gallery ›', nofut: 'No future banners in the game data yet: NA adds them a few days before they start.',
+      summons: 'Summons', gallery: 'gallery ›', nofut: 'No future banners in the game data yet: they are added a few days before they start.',
       reset: 'daily reset', mm: 'master missions', camps: 'Campaigns', soon: 'Coming up', startsIn: 'starts in', endsIn: 'ends in',
       rateup: 'Rate-up', shop: (n) => 'Shop: ' + n + ' items', mis: (n) => 'Missions: ' + n, lot: 'Lottery (box)', pts: 'Event points',
-      tow: 'Tower', wb: 'War board', evsv: 'Event servants', more: (n) => '+' + n + ' more', nodet: 'Atlas Academy has no details for this event yet: only its name, banner and dates.', camp: 'Campaign running on NA: it applies to the quests it covers until the end shown.',
+      tow: 'Tower', wb: 'War board', evsv: 'Event servants', more: (n) => '+' + n + ' more', nodet: 'Atlas Academy has no details for this event yet: only its name, banner and dates.', camp: 'Campaign running on ' + REGION + ': it applies to the quests it covers until the end shown.',
+      pickup: (s) => 'Rate-up: ' + s, card: { A: 'Arts', B: 'Buster', Q: 'Quick' }, tgt: { aoe: 'AoE', st: 'Single target', sup: 'Support' },
+      attr: { human: 'Man', sky: 'Sky', earth: 'Earth', star: 'Star', beast: 'Beast' }, np: 'Noble Phantasm',
       mmTitle: "This week's master missions", mmEnd: 'end in', close: 'Close', loading: 'Loading from Atlas Academy…',
       failed: 'Atlas Academy did not answer: trying again in 10 minutes.' },
     it: { d: 'g', wd: ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'], from: 'dal ', until: 'fino a ', coming: 'in arrivo',
-      summons: 'Evocazioni', gallery: 'galleria ›', nofut: 'Nessun banner futuro nei dati del gioco: NA li aggiunge pochi giorni prima che inizino.',
+      summons: 'Evocazioni', gallery: 'galleria ›', nofut: 'Nessun banner futuro nei dati del gioco: vengono aggiunti pochi giorni prima che inizino.',
       reset: 'reset giornaliero', mm: 'master mission', camps: 'Campagne', soon: 'In arrivo', startsIn: 'inizia tra', endsIn: 'finisce tra',
       rateup: 'In rate-up', shop: (n) => 'Negozio: ' + n + ' oggetti', mis: (n) => 'Missioni: ' + n, lot: 'Lotteria (box)', pts: 'Punti evento',
-      tow: 'Torre', wb: 'War board', evsv: "Servant dell'evento", more: (n) => '+' + n + ' altri', nodet: 'Atlas Academy non ha ancora dettagli su questo evento: solo nome, banner e date.', camp: 'Campagna attiva su NA: vale per tutte le quest a cui si applica fino alla fine indicata.',
+      tow: 'Torre', wb: 'War board', evsv: "Servant dell'evento", more: (n) => '+' + n + ' altri', nodet: 'Atlas Academy non ha ancora dettagli su questo evento: solo nome, banner e date.', camp: 'Campagna attiva su ' + REGION + ': vale per tutte le quest a cui si applica fino alla fine indicata.',
+      pickup: (s) => 'Rate-up: ' + s, card: { A: 'Arts', B: 'Buster', Q: 'Quick' }, tgt: { aoe: 'AoE', st: 'Bersaglio singolo', sup: 'Supporto' },
+      attr: { human: 'Uomo', sky: 'Cielo', earth: 'Terra', star: 'Stella', beast: 'Bestia' }, np: 'Noble Phantasm',
       mmTitle: 'Master mission della settimana', mmEnd: 'finiscono tra', close: 'Chiudi', loading: 'Carico da Atlas Academy…',
       failed: 'Atlas Academy non risponde: riprovo tra 10 minuti.' },
   };
@@ -47,14 +52,17 @@
   const day = (t) => { const d = new Date(t * 1000); return T.wd[d.getDay()] + ' ' + d.getDate() + '/' + (d.getMonth() + 1) + ' ' +
     String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  // ---- FGO NA data straight from Atlas Academy (api.atlasacademy.io, CORS open), no server of your own.
+  // ---- FGO data (REGION: NA or JP) straight from Atlas Academy (api.atlasacademy.io, CORS open), no server of your own.
   // A Custom HTML widget runs in a sandboxed frame with no storage, so everything is kept in memory for as long as the
-  // frame lives (until the panel rebuilds its layout): servants for 7 days, an event's details for good, the weekly
-  // master missions until they end. A full refresh is about 180 KB gzipped, every REFRESH_H hours.
+  // frame lives (until the panel rebuilds its layout): servants for 7 days, an event's details and a servant's Noble
+  // Phantasm for good, the weekly master missions until they end. A full refresh is about 180 KB gzipped on NA, every
+  // REFRESH_H hours. JP uses Atlas Academy's English names where it has them (servants, most events and campaigns).
   const ATLAS = 'https://api.atlasacademy.io';
+  const STATIC = 'https://static.atlasacademy.io/' + REGION;
   const REFRESH_H = 6;
   const EV_TYPES = new Set(['eventQuest', 'combineCampaign', 'svtequipCombineCampaign', 'questCampaign', 'warBoard', 'raid',
     'mcCampaign', 'bulletinBoard', 'loginCampaign']);
+  const EN = REGION === 'JP' ? '_lang_en' : '';   // JP exports with English names
   const atlas = (path, ms) => {
     const c = new AbortController(), t = setTimeout(() => c.abort(), ms || 30000);
     return fetch(ATLAS + path, { signal: c.signal })
@@ -65,35 +73,56 @@
   const norm = (s) => String(s || '').replace(/\[[0-9A-Fa-f]{6}\]|\[-\]/g, '').split(/\s+/).filter(Boolean).join(' ');
   // cut at a word, not in the middle of one
   const cut = (s, n) => s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, '') + '…';
-  const mem = { svts: null, svtsAt: 0, events: new Map(), mm: null };
+  const japanese = (s) => /[぀-ヿ㐀-鿿＀-￯]/.test(s || '');
+  const mem = { svts: null, svtsAt: 0, events: new Map(), nps: new Map(), mm: null };
 
   const servants = async () => {
     if (!mem.svts || Date.now() - mem.svtsAt > 7 * 864e5) {
-      const list = await atlas('/export/NA/basic_servant.json', 60000);
+      const list = await atlas('/export/' + REGION + '/basic_servant' + EN + '.json', 60000);
       mem.svts = new Map(list.map((s) => [s.id, s])); mem.svtsAt = Date.now();
     }
     return mem.svts;
   };
-  // name, class, rarity, face; the first ascension art follows a fixed address (the page falls back to the face)
-  // (overwriteName: the name the game shows now, e.g. once a true name is revealed)
-  const servant = (map, id) => { const s = map.get(id); return s ? { n: s.overwriteName || s.name, cl: s.className, r: s.rarity, face: s.face,
-    art: 'https://static.atlasacademy.io/NA/CharaGraph/' + id + '/' + id + 'a@1.png' } : null; };
+  // name, class, rarity, attribute, max ATK / HP, face; the first ascension art follows a fixed address (the page falls
+  // back to the face). overwriteName: the name the game shows now (e.g. before a true name is revealed)
+  const servant = (map, id) => { const s = map.get(id); return s ? { id, n: s.overwriteName || s.name, cl: s.className, r: s.rarity,
+    at: s.attribute, atk: s.atkMax, hp: s.hpMax, face: s.face, art: STATIC + '/CharaGraph/' + id + '/' + id + 'a@1.png' } : null; };
 
-  // rate-ups: stone summons open now or within 7 days, not the permanent ones
-  const gachas = async (now, map) => {
+  // the servant's first Noble Phantasm (id = servant id + 1, < 1 KB): card, target, name, rank; on NA also its type
+  // and what it does (on JP they are only in Japanese). card: 1 Arts, 2 Buster, 3 Quick
+  const noblePhantasm = async (id) => {
+    if (mem.nps.has(id)) return mem.nps.get(id);
+    let np = null;
+    try {
+      const d = await atlas('/nice/' + REGION + '/NP/' + (id + 1) + '?lang=en', 20000);
+      const fs = d.functions || [], dmg = fs.find((f) => /^damageNp/.test(f.funcType));
+      np = { c: ({ 1: 'A', 2: 'B', 3: 'Q' })[d.card] || '', t: dmg ? (dmg.funcTargetType === 'enemyAll' ? 'aoe' : 'st') : 'sup',
+        n: /^\?+$/.test((d.name || '').trim()) ? '' : norm(d.name), rk: d.rank || '' };
+      if (!japanese(d.type)) np.ty = d.type;
+      if (!japanese(d.detail)) np.d = cut(norm(d.detail), 300);
+    } catch (ex) { console.warn('fgo np ' + id, ex); }
+    mem.nps.set(id, np);
+    return np;
+  };
+
+  // rate-ups: stone summons open now or within 7 days, not the permanent ones. JP summon names are only in Japanese:
+  // pk lists the featured servants' English names, for a title the page can make
+  const gachas = async (now, map, withNp) => {
     const out = [];
-    for (const g of await atlas('/export/NA/nice_gacha.json', 60000)) {
+    for (const g of await atlas('/export/' + REGION + '/nice_gacha.json', 60000)) {
       if (g.type !== 'stone' || g.closedAt <= now || g.openedAt > now + 7 * 86400 || g.closedAt - now > 90 * 86400) continue;
-      out.push({ id: g.id, n: norm(g.name), s: g.openedAt, e: g.closedAt,
-        img: 'https://static.atlasacademy.io/NA/SummonBanners/img_summon_' + g.imageId + '.png',
-        sv: (g.featuredSvtIds || []).slice(0, 4).map((i) => servant(map, i)).filter(Boolean) });
+      const sv = (g.featuredSvtIds || []).slice(0, 4).map((i) => servant(map, i)).filter(Boolean);
+      const name = norm(g.name);
+      out.push({ id: g.id, n: name, pk: japanese(name) && sv.length ? sv.map((s) => s.n).join(', ') : undefined, s: g.openedAt, e: g.closedAt,
+        img: STATIC + '/SummonBanners/img_summon_' + g.imageId + '.png', sv });
     }
+    if (withNp) for (const g of out) for (const s of g.sv) { const np = await noblePhantasm(s.id); if (np) s.np = np; }
     return out.sort((a, b) => (a.s > now) - (b.s > now) || a.e - b.e);
   };
 
   const eventDetail = async (id, map) => {
     if (mem.events.has(id)) return mem.events.get(id);
-    const d = await atlas('/nice/NA/event/' + id, 30000);
+    const d = await atlas('/nice/' + REGION + '/event/' + id + '?lang=en', 30000);
     // all of them: a "servant of your choice" event lists dozens. Their join messages repeat one text, so with more
     // than 4 only the first keeps its own.
     const sv = [], seen = new Set(), list = d.svts || [];
@@ -115,7 +144,7 @@
   };
 
   const events = async (now, map) => {
-    const list = await atlas('/export/NA/basic_event.json', 30000);
+    const list = await atlas('/export/' + REGION + '/basic_event' + EN + '.json', 30000);
     // running or announced, not the permanent ones (main story, interludes: they end in years)
     const pick = list.filter((e) => e.endedAt > now && e.startedAt < now + 14 * 86400 && e.endedAt - now < 120 * 86400 && EV_TYPES.has(e.type))
       .sort((a, b) => a.endedAt - b.endedAt);
@@ -135,16 +164,16 @@
 
   const weekly = async (now) => {
     if (mem.mm && mem.mm.e > now) return mem.mm;
-    const week = (await atlas('/export/NA/nice_master_mission.json', 60000))
+    const week = (await atlas('/export/' + REGION + '/nice_master_mission.json', 60000))
       .find((m) => m.id >= 100000 && m.id < 200000 && m.startedAt <= now && now <= m.endedAt);
     mem.mm = week ? { e: week.endedAt, l: week.missions.map((x) => norm(x.detail)) } : null;
     return mem.mm;
   };
 
-  // full: events, master missions and rate-ups (the page); otherwise the rate-ups only (the Home tile)
+  // full: events, master missions and rate-ups with Noble Phantasms (the page); otherwise the rate-ups only (the tile)
   const fgoState = async (full) => {
     const now = Date.now() / 1000, map = await servants();
-    const ga = await gachas(now, map);
+    const ga = await gachas(now, map, full);
     if (!full) return { ga, at: Math.floor(now) };
     const [ev, mm] = await Promise.all([events(now, map), weekly(now).catch((ex) => { console.warn('fgo master missions', ex); return null; })]);
     return { ev, mm, ga, at: Math.floor(now) };

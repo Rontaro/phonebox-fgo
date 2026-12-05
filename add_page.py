@@ -4,6 +4,7 @@
 Run it on the PC where PhoneBox runs: it talks to the local settings API on http://127.0.0.1:8765 only.
   python add_page.py                 add the "fgo" page (or update it) before the last page, and the Home tile
   python add_page.py --lang it       Italian text
+  python add_page.py --region JP     the Japanese server (English names where Atlas Academy has them)
   python add_page.py --no-tile       the page only
   python add_page.py --no-proxy      load the banners at full size from Atlas Academy, not through wsrv.nl
   python add_page.py --remove        remove the page, the tile and the shortcut again
@@ -22,10 +23,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE_ID, TILE_ID, SHORTCUT_ID = "fgo", "fgo-rateup", "fgo-open"
 
 
-def html(name, lang, proxy, consts):
+def html(name, lang, region, proxy, consts):
     with open(os.path.join(HERE, name), encoding="utf-8") as f:
         h = f.read()
     h = h.replace("const LANG = 'en';", f"const LANG = {json.dumps(lang)};", 1)
+    h = h.replace("const REGION = 'NA';", f"const REGION = {json.dumps(region)};", 1)
     if not proxy:
         h = h.replace("const IMG_PROXY = true;", "const IMG_PROXY = false;", 1)
     for old, new in consts:
@@ -50,6 +52,7 @@ def main():
     ap.add_argument("--remove", action="store_true", help="remove the page, the Home tile and the shortcut")
     ap.add_argument("--title", default="FGO", help="page title")
     ap.add_argument("--lang", default="en", choices=["en", "it"], help="text language")
+    ap.add_argument("--region", default="NA", choices=["NA", "JP"], help="game server")
     ap.add_argument("--no-tile", action="store_true", help="do not add the Home tile")
     ap.add_argument("--no-proxy", action="store_true", help="do not resize the banners through wsrv.nl")
     ap.add_argument("--agent", default=BASE, help="the agent's address, on this PC (default %(default)s)")
@@ -77,14 +80,14 @@ def main():
     if not a.remove:
         page = old or {"id": PAGE_ID, "enabled": True, "widgets": []}
         # the panel does not see touches inside a widget's frame, so it would go back home while you read
-        page.update(title=a.title, icon="\u2694\ufe0f", idleSec=900)
+        page.update(title=a.title if a.title != "FGO" or a.region == "NA" else "FGO JP", icon="\u2694\ufe0f", idleSec=900)
         # where it was, else before the last page (the panel wraps from the last page to the first)
         at = next((i for i, p in enumerate(s["pages"]) if p["id"] == PAGE_ID), max(len(pages) - 1, 0))
         pages.insert(min(at, len(pages)), page)
         enabled = [p["id"] for p in pages if p.get("enabled", True)]
         i = enabled.index(PAGE_ID)
         nav = {"prev": enabled[i - 1], "next": enabled[(i + 1) % len(enabled)]}
-        body = html("fgo-page.html", a.lang, not a.no_proxy,
+        body = html("fgo-page.html", a.lang, a.region, not a.no_proxy,
                     [("const NAV = { prev: '', next: '' };", "const NAV = " + json.dumps(nav) + ";")])
         w = next((w for w in page["widgets"] if w["id"] == "w"), None)
         if w is None:
@@ -93,7 +96,7 @@ def main():
         else:
             w.setdefault("options", {}).update(html=body, transparent=True)
         if home and not a.no_tile:
-            body = html("fgo-widget.html", a.lang, not a.no_proxy,
+            body = html("fgo-widget.html", a.lang, a.region, not a.no_proxy,
                         [("const PAGE = 'fgo';", "const PAGE = " + json.dumps(PAGE_ID) + ";")])
             tile = tile or {"id": TILE_ID, "type": "html", "x": 9, "y": 4, "w": 3, "h": 2, "options": {}}
             tile.setdefault("options", {}).update(html=body, transparent=True)

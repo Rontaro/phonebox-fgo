@@ -1,18 +1,23 @@
   const LANG = 'en';         // 'en' or 'it' (add_page.py --lang)
+  const REGION = 'NA';       // the game server: 'NA' or 'JP' (add_page.py --region)
   const IMG_PROXY = true;    // small copies of the banners through wsrv.nl (add_page.py --no-proxy turns it off)
   const STR = {
     en: { d: 'd', wd: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], from: 'from ', until: 'until ', coming: 'coming',
-      summons: 'Summons', gallery: 'gallery ›', nofut: 'No future banners in the game data yet: NA adds them a few days before they start.',
+      summons: 'Summons', gallery: 'gallery ›', nofut: 'No future banners in the game data yet: they are added a few days before they start.',
       reset: 'daily reset', mm: 'master missions', camps: 'Campaigns', soon: 'Coming up', startsIn: 'starts in', endsIn: 'ends in',
       rateup: 'Rate-up', shop: (n) => 'Shop: ' + n + ' items', mis: (n) => 'Missions: ' + n, lot: 'Lottery (box)', pts: 'Event points',
-      tow: 'Tower', wb: 'War board', evsv: 'Event servants', more: (n) => '+' + n + ' more', nodet: 'Atlas Academy has no details for this event yet: only its name, banner and dates.', camp: 'Campaign running on NA: it applies to the quests it covers until the end shown.',
+      tow: 'Tower', wb: 'War board', evsv: 'Event servants', more: (n) => '+' + n + ' more', nodet: 'Atlas Academy has no details for this event yet: only its name, banner and dates.', camp: 'Campaign running on ' + REGION + ': it applies to the quests it covers until the end shown.',
+      pickup: (s) => 'Rate-up: ' + s, card: { A: 'Arts', B: 'Buster', Q: 'Quick' }, tgt: { aoe: 'AoE', st: 'Single target', sup: 'Support' },
+      attr: { human: 'Man', sky: 'Sky', earth: 'Earth', star: 'Star', beast: 'Beast' }, np: 'Noble Phantasm',
       mmTitle: "This week's master missions", mmEnd: 'end in', close: 'Close', loading: 'Loading from Atlas Academy…',
       failed: 'Atlas Academy did not answer: trying again in 10 minutes.' },
     it: { d: 'g', wd: ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'], from: 'dal ', until: 'fino a ', coming: 'in arrivo',
-      summons: 'Evocazioni', gallery: 'galleria ›', nofut: 'Nessun banner futuro nei dati del gioco: NA li aggiunge pochi giorni prima che inizino.',
+      summons: 'Evocazioni', gallery: 'galleria ›', nofut: 'Nessun banner futuro nei dati del gioco: vengono aggiunti pochi giorni prima che inizino.',
       reset: 'reset giornaliero', mm: 'master mission', camps: 'Campagne', soon: 'In arrivo', startsIn: 'inizia tra', endsIn: 'finisce tra',
       rateup: 'In rate-up', shop: (n) => 'Negozio: ' + n + ' oggetti', mis: (n) => 'Missioni: ' + n, lot: 'Lotteria (box)', pts: 'Punti evento',
-      tow: 'Torre', wb: 'War board', evsv: "Servant dell'evento", more: (n) => '+' + n + ' altri', nodet: 'Atlas Academy non ha ancora dettagli su questo evento: solo nome, banner e date.', camp: 'Campagna attiva su NA: vale per tutte le quest a cui si applica fino alla fine indicata.',
+      tow: 'Torre', wb: 'War board', evsv: "Servant dell'evento", more: (n) => '+' + n + ' altri', nodet: 'Atlas Academy non ha ancora dettagli su questo evento: solo nome, banner e date.', camp: 'Campagna attiva su ' + REGION + ': vale per tutte le quest a cui si applica fino alla fine indicata.',
+      pickup: (s) => 'Rate-up: ' + s, card: { A: 'Arts', B: 'Buster', Q: 'Quick' }, tgt: { aoe: 'AoE', st: 'Bersaglio singolo', sup: 'Supporto' },
+      attr: { human: 'Uomo', sky: 'Cielo', earth: 'Terra', star: 'Stella', beast: 'Bestia' }, np: 'Noble Phantasm',
       mmTitle: 'Master mission della settimana', mmEnd: 'finiscono tra', close: 'Chiudi', loading: 'Carico da Atlas Academy…',
       failed: 'Atlas Academy non risponde: riprovo tra 10 minuti.' },
   };

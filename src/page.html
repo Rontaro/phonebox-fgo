@@ -78,11 +78,18 @@
   .gal .main { flex: 1; min-width: 0; padding: 10px 12px; box-sizing: border-box; }
   .gal .main .big { width: 100%; max-height: 170px; object-fit: contain; border-radius: 10px; display: block; }
   .gal .main h2 { margin: 6px 70px 2px 0; font-size: 16px; color: #fff; }
-  .gal .sv2 { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
-  .gal .sv2 .c { flex: 1; min-width: 200px; max-width: 320px; text-align: center; }
-  .gal .sv2 .c img { width: 100%; aspect-ratio: 512 / 724; object-fit: cover; object-position: top; border-radius: 12px; background: #1e293b; }
-  .gal .sv2 .c .t { font-size: 14px; font-weight: 700; color: #fff; margin-top: 4px; }
+  .gal .sv2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; margin-top: 8px; }
+  .gal .sv2 .c { display: flex; gap: 10px; background: rgba(255,255,255,.04); border-radius: 12px; padding: 8px; min-width: 0; }
+  .gal .sv2 .c > img { width: 120px; aspect-ratio: 512 / 724; object-fit: cover; object-position: top; border-radius: 10px; background: #1e293b; flex: none; }
+  .gal .sv2 .c .i { min-width: 0; }
+  .gal .sv2 .c .t { font-size: 15px; font-weight: 700; color: #fff; }
   .gal .sv2 .c .k { font-size: 12px; color: #94a3b8; }
+  .gal .sv2 .c .np { display: flex; gap: 6px; margin-top: 7px; }
+  .gal .sv2 .c .np span { font-size: 12px; font-weight: 700; border-radius: 6px; padding: 2px 8px; }
+  .gal .sv2 .c .np .cc { color: #fff; } .gal .sv2 .c .np .tg { color: #e2e8f0; background: rgba(255,255,255,.1); }
+  .gal .sv2 .c .npn { font-size: 13px; color: #fbbf24; font-weight: 600; margin-top: 5px; } .gal .sv2 .c .npn i { color: #94a3b8; font-style: normal; font-weight: 400; }
+  .gal .sv2 .c .npd { font-size: 12px; color: #cbd5e1; line-height: 1.4; margin-top: 4px; }
+  .gal .sv2 .c .st { font-size: 11px; color: #94a3b8; margin-top: 5px; }
 </style>
 <div class="msg" id="msg"></div><div class="wrap"><div class="col scroll" id="left"></div><div class="col scroll" id="right"></div></div>
 <div class="fsheet" id="sh"><div class="in scroll" id="shin"></div><span class="x" id="shx"></span></div>
@@ -101,8 +108,19 @@
   const CLASS = (c) => String(c || '').replace(/([A-Z])/g, ' $1').replace(/^./, (x) => x.toUpperCase());
   // the first ascension art, or the face when there is none at the usual address
   const art = (s) => '<img loading="lazy" src="' + esc(s.art || s.face || '') + '" data-orig="' + esc(s.face || '') + '"';
-  // daily reset: NA turns over at 04:00 UTC
-  const nextReset = () => { const d = new Date(); d.setUTCHours(4, 0, 0, 0); if (d <= new Date()) d.setUTCDate(d.getUTCDate() + 1); return d.getTime() / 1000; };
+  // daily reset: NA turns over at 04:00 UTC, JP at 04:00 Japan time (19:00 UTC)
+  const nextReset = () => { const d = new Date(); d.setUTCHours(REGION === 'JP' ? 19 : 4, 0, 0, 0); if (d <= new Date()) d.setUTCDate(d.getUTCDate() + 1); return d.getTime() / 1000; };
+  const gname = (g) => g.pk ? T.pickup(g.pk) : g.n;
+  // a rate-up servant's Noble Phantasm (card, target, name, rank, type, effect) and attribute, max ATK / HP
+  const CARD_COLOR = { A: '#3b82f6', B: '#ef4444', Q: '#22c55e' };
+  const npInfo = (s) => {
+    const np = s.np, bits = [s.at && (T.attr[s.at] || s.at), s.atk && 'ATK ' + s.atk.toLocaleString(), s.hp && 'HP ' + s.hp.toLocaleString()].filter(Boolean);
+    return (np ? '<div class="np"><span class="cc" style="background:' + (CARD_COLOR[np.c] || '#475569') + '">' + esc(T.card[np.c] || '?') + '</span>' +
+      '<span class="tg">' + esc(T.tgt[np.t]) + '</span></div>' +
+      '<div class="npn">' + esc([np.n || '???', np.rk].filter(Boolean).join(' ')) + (np.ty ? ' <i>· ' + esc(np.ty) + '</i>' : '') + '</div>' +
+      (np.d ? '<div class="npd">' + esc(np.d) + '</div>' : '') : '') +
+      (bits.length ? '<div class="st">' + esc(bits.join(' · ')) + '</div>' : '');
+  };
   const items = [];   // what each data-k points at
   const ref = (o) => { items.push(o); return ' data-k="' + (items.length - 1) + '"'; };
   const gcard = (g, now) => '<div class="gc"' + ref({ kind: 'ga', o: g }) + '><img class="im" loading="lazy" src="' + esc(small(g.img)) + '" data-orig="' + esc(g.img) + '">' +
@@ -167,9 +185,9 @@
     const sel = Math.max(0, Math.min(ga.length - 1, k || 0)), now = Date.now() / 1000, g = ga[sel];
     $('glst').innerHTML = ga.map((x, i) => '<div class="it' + (i === sel ? ' on' : '') + '" data-g="' + i + '"><img src="' + esc(small(x.img, 360)) + '" data-orig="' + esc(x.img) + '"><span>' +
       (x.s > now ? T.from + day(x.s) : left(x.e)) + '</span></div>').join('');
-    $('gmain').innerHTML = '<img class="big" src="' + esc(g.img) + '"><h2>' + esc(g.n) + '</h2><div class="when">' + whenTxt(g, now) + '</div>' +
-      '<div class="sv2">' + g.sv.map((s) => '<div class="c">' + art(s) + '><div class="t">' + esc(s.n) + '</div>' +
-        '<div class="k">' + esc(CLASS(s.cl)) + ' · <span style="color:#fbbf24">' + STARS(s.r) + '</span></div></div>').join('') + '</div>';
+    $('gmain').innerHTML = '<img class="big" src="' + esc(g.img) + '"><h2>' + esc(gname(g)) + '</h2><div class="when">' + whenTxt(g, now) + '</div>' +
+      '<div class="sv2">' + g.sv.map((s) => '<div class="c">' + art(s) + '><div class="i"><div class="t">' + esc(s.n) + '</div>' +
+        '<div class="k">' + esc(CLASS(s.cl)) + ' · <span style="color:#fbbf24">' + STARS(s.r) + '</span></div>' + npInfo(s) + '</div></div>').join('') + '</div>';
     $('gmain').scrollTop = 0;
     $('gal').classList.add('on');
   };

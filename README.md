@@ -1,17 +1,22 @@
 # PhoneBox FGO
 
-A **Fate/Grand Order (NA)** page and Home tile for [PhoneBox](https://github.com/ersinkoc/phonebox), with nothing to
+A **Fate/Grand Order** page (NA or JP server) and Home tile for [PhoneBox](https://github.com/ersinkoc/phonebox), with nothing to
 run on the PC or a server: two Custom HTML widgets that read the public [Atlas Academy](https://atlasacademy.io) API
 straight from the phone.
 
 - **the page** (full page): the main event running now with its banner, time left and event servants; the summon
-  banners (rate-ups) open now and the ones announced, with a **gallery** of each banner's featured servants; the
+  banners (rate-ups) open now and the ones announced, with a **gallery** of each banner's featured servants (Noble
+  Phantasm card, target, name, rank and effect; attribute, max ATK / HP); the
   other running events; the campaigns (AP cost, bond up, success rates, …); what starts in the next 14 days; the
   **daily reset** countdown and the **weekly master missions**. Tap anything for its details.
 - **the Home tile** (3 × 2): the rate-ups open now, cross-fading every 6 s, with the featured servants' faces and the
   time left. A tap opens the page, on that banner's gallery.
 
 Text in English or Italian.
+
+**JP**: servant names are in English (Atlas Academy's translations), and so are most events and campaigns. Summon
+banner names exist only in Japanese, so the page titles them "Rate-up: <servants>"; the master missions and a Noble
+Phantasm's type and effect are left in Japanese or out. The daily reset follows JP time (04:00 JST).
 
 ## How it works
 
@@ -21,9 +26,12 @@ The widgets fetch from `api.atlasacademy.io`, which allows any origin (CORS `*`)
 |---|---|---|
 | events list (`export/NA/basic_event.json`) | every 6 h | ~30 KB |
 | summon banners (`export/NA/nice_gacha.json`) | every 6 h | ~110 KB |
-| servant names, classes, faces (`export/NA/basic_servant.json`) | once a week | ~45 KB |
+| servants: names, classes, stats, faces (`export/NA/basic_servant.json`) | once a week | ~45 KB |
 | one event's details (`nice/NA/event/<id>`) | once per event | ~2–20 KB |
+| a featured servant's Noble Phantasm (`nice/NA/NP/<id>`), page only | once per servant | < 1 KB |
 | master missions (`export/NA/nice_master_mission.json`) | once a week | ~135 KB |
+
+With `--region JP` the same files come from `JP` (the exports with English names, `*_lang_en.json`).
 
 PhoneBox runs a Custom HTML widget in a sandboxed frame with no storage, so all of it is kept in memory only, for as
 long as the widget lives (until the panel rebuilds its layout, e.g. after a settings change). The tile loads only
@@ -38,6 +46,7 @@ On the PC where PhoneBox runs (Python 3.8+, nothing else):
 ```sh
 python add_page.py              # English
 python add_page.py --lang it    # Italian
+python add_page.py --region JP  # the JP server (default NA); combine with --lang
 ```
 
 It saves the current settings to `settings-backup-<time>.json` first, then adds:
@@ -52,7 +61,8 @@ Run it again after an update; `python add_page.py --remove` takes all three away
 By hand instead: a new page with one **Custom HTML** widget, 12 × 6, *transparent*, with the content of
 `fgo-page.html`, and a 3 × 2 transparent Custom HTML widget on Home with `fgo-widget.html`. Without the shortcut a tap
 on the tile still opens the page, at the top. For a sideways swipe to turn the page, fill `NAV` at the top of the
-page's script with the ids of the pages before and after it; `LANG` sets the language.
+page's script with the ids of the pages before and after it; `LANG` sets the language and `REGION` the server
+(`'NA'` or `'JP'`), in both widgets.
 
 ### Settings changes
 
