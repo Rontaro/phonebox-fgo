@@ -7,6 +7,7 @@ Run it on the PC where PhoneBox runs: it talks to the local settings API on http
   python add_page.py --no-tile       the page only
   python add_page.py --no-proxy      load the banners at full size from Atlas Academy, not through wsrv.nl
   python add_page.py --remove        remove the page, the tile and the shortcut again
+  python add_page.py --agent http://127.0.0.1:8790   another agent on this PC (e.g. a test one on another port)
 Before changing anything it saves the current settings, as the API returns them, to settings-backup-<time>.json
 next to this file (keys and tokens are already left out by the API).
 
@@ -32,8 +33,8 @@ def html(name, lang, proxy, consts):
     return h
 
 
-def shortcut():
-    push = f"{BASE}/api/push/{SHORTCUT_ID}?ttl=30"
+def shortcut(base):
+    push = f"{base}/api/push/{SHORTCUT_ID}?ttl=30"
     if sys.platform == "win32":
         # conhost --headless: no console window flashes on the PC when the tile is tapped
         cmd = r"C:\Windows\System32\conhost.exe"
@@ -51,9 +52,13 @@ def main():
     ap.add_argument("--lang", default="en", choices=["en", "it"], help="text language")
     ap.add_argument("--no-tile", action="store_true", help="do not add the Home tile")
     ap.add_argument("--no-proxy", action="store_true", help="do not resize the banners through wsrv.nl")
+    ap.add_argument("--agent", default=BASE, help="the agent's address, on this PC (default %(default)s)")
     a = ap.parse_args()
+    base = a.agent.rstrip("/")
+    if not base.startswith(("http://127.0.0.1:", "http://localhost:")):
+        ap.error("--agent must be the agent on this PC: http://127.0.0.1:<port>")
 
-    with urllib.request.urlopen(BASE + "/api/settings") as r:
+    with urllib.request.urlopen(base + "/api/settings") as r:
         version = r.headers["X-Config-Version"]
         raw = r.read()
     s = json.loads(raw.decode("utf-8"))
@@ -93,10 +98,10 @@ def main():
             tile = tile or {"id": TILE_ID, "type": "html", "x": 9, "y": 4, "w": 3, "h": 2, "options": {}}
             tile.setdefault("options", {}).update(html=body, transparent=True)
             home["widgets"].append(tile)
-        s["shortcuts"].append(shortcut())
+        s["shortcuts"].append(shortcut(base))
     s["pages"] = pages
 
-    req = urllib.request.Request(BASE + "/api/settings", data=json.dumps(s).encode("utf-8"), method="PUT",
+    req = urllib.request.Request(base + "/api/settings", data=json.dumps(s).encode("utf-8"), method="PUT",
                                  headers={"Content-Type": "application/json", "X-Config-Version": version})
     with urllib.request.urlopen(req) as r:
         print(("removed" if a.remove else "saved") + f" (HTTP {r.status}); previous settings in {backup}")
