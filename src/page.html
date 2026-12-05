@@ -123,13 +123,19 @@
   };
   const items = [];   // what each data-k points at
   const ref = (o) => { items.push(o); return ' data-k="' + (items.length - 1) + '"'; };
+  // countdowns tick in place; the page is redrawn only when its shape changes (an event or banner starts, the daily
+  // reset passes): redrawing every 30 s recreated every picture, which made the page flicker
+  const lt = (t) => '<span class="tl" data-e="' + t + '">' + left(t) + '</span>';
+  let shapeKey = '';
+  const shape = () => { const now = Date.now() / 1000; return fgo ? fgo.ev.map((e) => e.s <= now ? 1 : 0).join('') + '|' +
+    (fgo.ga || []).map((g) => g.s > now ? 1 : 0).join('') + '|' + nextReset() : ''; };
   const gcard = (g, now) => '<div class="gc"' + ref({ kind: 'ga', o: g }) + '><img class="im" loading="lazy" src="' + esc(small(g.img)) + '" data-orig="' + esc(g.img) + '">' +
-    (g.s > now ? '<span class="soon">' + T.from + day(g.s) + '</span>' : '<span class="left-badge">⏳ ' + left(g.e) + '</span>') + '<div class="ft">' +
+    (g.s > now ? '<span class="soon">' + T.from + day(g.s) + '</span>' : '<span class="left-badge">⏳ ' + lt(g.e) + '</span>') + '<div class="ft">' +
     g.sv.map((s) => s.face ? '<img src="' + esc(s.face) + '">' : '').join('') + '<span>' + (g.s > now ? T.coming : T.until + day(g.e)) + '</span></div></div>';
   const render = () => {
     if (!fgo) return;
     $('msg').textContent = '';
-    items.length = 0;
+    items.length = 0; shapeKey = shape();
     const now = Date.now() / 1000;
     const quests = fgo.ev.filter((e) => e.b && e.s <= now);
     const main = quests.find((e) => e.sv) || quests[0];
@@ -137,7 +143,7 @@
     if (main) {
       const sv = (main.sv || [])[0];
       L += '<div class="hero"' + ref({ kind: 'ev', o: main }) + '><img class="bn" src="' + esc(main.b) + '"><div class="in">' + (sv ? art(sv) + ' class="art">' : '') +
-        '<div><h3>' + esc(main.n) + '</h3><div class="cd">' + left(main.e) + '<small>' + T.until + day(main.e) + '</small></div>' +
+        '<div><h3>' + esc(main.n) + '</h3><div class="cd">' + lt(main.e) + '<small>' + T.until + day(main.e) + '</small></div>' +
         (main.sv || []).slice(0, 2).map((s) => '<div class="sv">' + (s.face ? '<img src="' + esc(s.face) + '">' : '') + '<span>' + esc(s.n) + ' · ' + esc(CLASS(s.cl)) +
           ' <span style="color:#fbbf24">' + STARS(s.r) + '</span></span></div>').join('') +
         ((main.sv || []).length > 2 ? '<div class="sv more">' + T.more(main.sv.length - 2) + '</div>' : '') + '</div></div></div>';
@@ -146,12 +152,12 @@
     if (ga.length) L += '<div class="sec">' + T.summons + '<span class="open-gal" id="og">' + T.gallery + '</span></div><div class="ga">' + ga.map((g) => gcard(g, now)).join('') + '</div>' +
       (ga.some((g) => g.s > now) ? '' : '<div class="nofut">' + T.nofut + '</div>');
     $('left').innerHTML = L;
-    let R = '<div class="rs"><div class="box"><div class="v">' + left(nextReset()) + '</div><div class="l">' + T.reset + '</div></div>' +
-      (fgo.mm ? '<div class="box"' + ref({ kind: 'mm', o: fgo.mm }) + '><div class="v">' + left(fgo.mm.e) + '</div><div class="l">' + T.mm + '</div></div>' : '') + '</div>';
+    let R = '<div class="rs"><div class="box"><div class="v">' + lt(nextReset()) + '</div><div class="l">' + T.reset + '</div></div>' +
+      (fgo.mm ? '<div class="box"' + ref({ kind: 'mm', o: fgo.mm }) + '><div class="v">' + lt(fgo.mm.e) + '</div><div class="l">' + T.mm + '</div></div>' : '') + '</div>';
     R += quests.filter((e) => e !== main).map((e) => '<div class="ev"' + ref({ kind: 'ev', o: e }) + '><img src="' + esc(e.b) + '"><div><div class="t">' + esc(e.n) + '</div>' +
-      '<div class="w">' + left(e.e) + '</div></div></div>').join('');
+      '<div class="w">' + lt(e.e) + '</div></div></div>').join('');
     const camps = fgo.ev.filter((e) => !e.b && e.s <= now);
-    if (camps.length) R += '<div class="box"><h4>' + T.camps + '</h4>' + camps.map((e) => '<span class="chip"' + ref({ kind: 'ca', o: e }) + '>' + esc(e.n) + '<i>' + left(e.e) + '</i></span>').join('') + '</div>';
+    if (camps.length) R += '<div class="box"><h4>' + T.camps + '</h4>' + camps.map((e) => '<span class="chip"' + ref({ kind: 'ca', o: e }) + '>' + esc(e.n) + '<i>' + lt(e.e) + '</i></span>').join('') + '</div>';
     const soon = fgo.ev.filter((e) => e.s > now);
     if (soon.length) R += '<div class="box"><h4>' + T.soon + '</h4>' + soon.map((e) => '<span class="chip"' + ref({ kind: e.b ? 'ev' : 'ca', o: e }) + '>' + esc(e.n) + '<i>' + T.from + day(e.s) + '</i></span>').join('') + '</div>';
     $('right').innerHTML = R;
@@ -213,5 +219,6 @@
   $('msg').textContent = T.loading;
   fgoLive(true, (s) => { fgo = s; render(); if (wanted >= 0) { gallery(wanted); wanted = -1; } },
     () => { if (!fgo) $('msg').textContent = T.failed; });
-  setInterval(() => { if (!$('sh').classList.contains('on')) render(); }, 30000);
+  setInterval(() => { if (shape() !== shapeKey && !$('sh').classList.contains('on')) render();
+    else document.querySelectorAll('.tl').forEach((el) => { el.textContent = left(+el.dataset.e); }); }, 30000);
 </script>
