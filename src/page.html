@@ -58,6 +58,13 @@
   .arts .a .t { font-size: 14px; color: #fff; font-weight: 700; } .arts .a .c { font-size: 12px; color: #94a3b8; margin: 2px 0 6px; }
   .arts .a .m { font-size: 12px; color: #cbd5e1; line-height: 1.4; }
   .facts { margin-top: 8px; } .facts span { display: inline-block; font-size: 12px; color: #cbd5e1; background: rgba(255,255,255,.07); border-radius: 8px; padding: 3px 8px; margin: 0 5px 5px 0; }
+  .sv.more { color: #94a3b8; padding-left: 36px; }
+  .faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; margin-top: 8px; }
+  .faces .f { display: flex; gap: 8px; align-items: center; background: rgba(255,255,255,.04); border-radius: 10px; padding: 5px; min-width: 0; }
+  .faces .f img { width: 40px; height: 40px; border-radius: 8px; flex: none; background: #1e293b; }
+  .faces .f > div { min-width: 0; } .faces .t { font-size: 13px; color: #fff; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .faces .c { font-size: 11px; color: #94a3b8; }
+  .fsheet p.nod { color: #64748b; }
   .fsheet p { font-size: 13px; color: #cbd5e1; line-height: 1.45; }
 
   .gal { position: absolute; inset: 0; background: rgba(11,16,21,.98); border-radius: 14px; display: none; z-index: 6; }
@@ -113,8 +120,9 @@
       const sv = (main.sv || [])[0];
       L += '<div class="hero"' + ref({ kind: 'ev', o: main }) + '><img class="bn" src="' + esc(main.b) + '"><div class="in">' + (sv ? art(sv) + ' class="art">' : '') +
         '<div><h3>' + esc(main.n) + '</h3><div class="cd">' + left(main.e) + '<small>' + T.until + day(main.e) + '</small></div>' +
-        (main.sv || []).map((s) => '<div class="sv">' + (s.face ? '<img src="' + esc(s.face) + '">' : '') + '<span>' + esc(s.n) + ' · ' + esc(CLASS(s.cl)) +
-          ' <span style="color:#fbbf24">' + STARS(s.r) + '</span></span></div>').join('') + '</div></div></div>';
+        (main.sv || []).slice(0, 2).map((s) => '<div class="sv">' + (s.face ? '<img src="' + esc(s.face) + '">' : '') + '<span>' + esc(s.n) + ' · ' + esc(CLASS(s.cl)) +
+          ' <span style="color:#fbbf24">' + STARS(s.r) + '</span></span></div>').join('') +
+        ((main.sv || []).length > 2 ? '<div class="sv more">' + T.more(main.sv.length - 2) + '</div>' : '') + '</div></div></div>';
     }
     const ga = fgo.ga || [];
     if (ga.length) L += '<div class="sec">' + T.summons + '<span class="open-gal" id="og">' + T.gallery + '</span></div><div class="ga">' + ga.map((g) => gcard(g, now)).join('') + '</div>' +
@@ -131,6 +139,9 @@
     $('right').innerHTML = R;
   };
   const whenTxt = (o, now) => (o.s > now ? T.startsIn + ' <b>' + left(o.s) + '</b>' : T.endsIn + ' <b>' + left(o.e) + '</b>') + ' · ' + day(o.s) + ' → ' + day(o.e);
+  // many servants (a "servant of your choice" event): faces with name, class and rarity, no art
+  const faces = (list) => '<div class="faces">' + list.map((s) => '<div class="f"><img loading="lazy" src="' + esc(s.face || '') + '"><div><div class="t">' + esc(s.n) +
+    '</div><div class="c">' + esc(CLASS(s.cl)) + ' · <span style="color:#fbbf24">' + STARS(s.r) + '</span></div></div></div>').join('') + '</div>';
   const sheet = (it) => {
     const o = it.o, now = Date.now() / 1000;
     const arts = (list) => '<div class="arts">' + list.map((s) => '<div class="a">' + art(s) + '>' +
@@ -141,7 +152,9 @@
       const f = [o.shop ? T.shop(o.shop) : '', o.mis ? T.mis(o.mis) : '', o.lot ? T.lot : '', o.pts ? T.pts : '', o.tow ? T.tow : '', o.wb ? T.wb : ''].filter(Boolean);
       h = '<img class="big" src="' + esc(o.b) + '"><h2>' + esc(o.n) + '</h2><div class="when">' + whenTxt(o, now) + '</div>' +
         (f.length ? '<div class="facts">' + f.map((x) => '<span>' + esc(x) + '</span>').join('') + '</div>' : '') +
-        (o.dt ? '<p>' + esc(o.dt) + '</p>' : '') + (o.sv ? '<div class="sec" style="margin-top:10px">' + T.evsv + '</div>' + arts(o.sv) : '');
+        (o.dt ? '<p>' + esc(o.dt) + '</p>' : '') + (o.sv ? '<div class="sec" style="margin-top:10px">' + T.evsv + (o.sv.length > 4 ? ' · ' + o.sv.length : '') + '</div>' +
+          (o.sv.length > 4 ? (o.sv[0].msg ? '<p>' + esc(o.sv[0].msg) + '</p>' : '') + faces(o.sv) : arts(o.sv)) : '') +
+        (!f.length && !o.dt && !o.sv ? '<p class="nod">' + T.nodet + '</p>' : '');
     }
     if (it.kind === 'ca') h = '<h2>' + esc(o.n) + '</h2><div class="when">' + whenTxt(o, now) + '</div><p>' + T.camp + '</p>';
     if (it.kind === 'mm') h = '<h2>' + T.mmTitle + '</h2><div class="when">' + T.mmEnd + ' <b>' + left(o.e) + '</b> · ' + day(o.e) + '</div><ol class="mm" style="margin-top:10px;font-size:14px">' +

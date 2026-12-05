@@ -76,6 +76,13 @@ Atlas Academy is a free, community-run project: the widgets refresh every 6 hour
   `src/`, then build.
 - `add_page.py`: adds / updates / removes them on the local agent.
 
+## Credits
+
+All the game data and pictures come from **[Atlas Academy](https://atlasacademy.io)**, the community project that
+extracts and documents FGO's data: their [API](https://api.atlasacademy.io/docs) and their
+[database](https://apps.atlasacademy.io/db/NA/) (the place to look for everything this page leaves out, e.g. an event's
+full shop). This add-on would not exist without their work; if you find it useful, consider supporting them.
+
 ## Maintainer
 
 [Rontaro](https://github.com/Rontaro). Not affiliated with Aniplex, Lasengle, TYPE-MOON or Atlas Academy; Fate/Grand

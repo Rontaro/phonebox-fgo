@@ -25,14 +25,14 @@
       summons: 'Summons', gallery: 'gallery ›', nofut: 'No future banners in the game data yet: NA adds them a few days before they start.',
       reset: 'daily reset', mm: 'master missions', camps: 'Campaigns', soon: 'Coming up', startsIn: 'starts in', endsIn: 'ends in',
       rateup: 'Rate-up', shop: (n) => 'Shop: ' + n + ' items', mis: (n) => 'Missions: ' + n, lot: 'Lottery (box)', pts: 'Event points',
-      tow: 'Tower', wb: 'War board', evsv: 'Event servants', camp: 'Campaign running on NA: it applies to the quests it covers until the end shown.',
+      tow: 'Tower', wb: 'War board', evsv: 'Event servants', more: (n) => '+' + n + ' more', nodet: 'Atlas Academy has no details for this event yet: only its name, banner and dates.', camp: 'Campaign running on NA: it applies to the quests it covers until the end shown.',
       mmTitle: "This week's master missions", mmEnd: 'end in', close: 'Close', loading: 'Loading from Atlas Academy…',
       failed: 'Atlas Academy did not answer: trying again in 10 minutes.' },
     it: { d: 'g', wd: ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'], from: 'dal ', until: 'fino a ', coming: 'in arrivo',
       summons: 'Evocazioni', gallery: 'galleria ›', nofut: 'Nessun banner futuro nei dati del gioco: NA li aggiunge pochi giorni prima che inizino.',
       reset: 'reset giornaliero', mm: 'master mission', camps: 'Campagne', soon: 'In arrivo', startsIn: 'inizia tra', endsIn: 'finisce tra',
       rateup: 'In rate-up', shop: (n) => 'Negozio: ' + n + ' oggetti', mis: (n) => 'Missioni: ' + n, lot: 'Lotteria (box)', pts: 'Punti evento',
-      tow: 'Torre', wb: 'War board', evsv: "Servant dell'evento", camp: 'Campagna attiva su NA: vale per tutte le quest a cui si applica fino alla fine indicata.',
+      tow: 'Torre', wb: 'War board', evsv: "Servant dell'evento", more: (n) => '+' + n + ' altri', nodet: 'Atlas Academy non ha ancora dettagli su questo evento: solo nome, banner e date.', camp: 'Campagna attiva su NA: vale per tutte le quest a cui si applica fino alla fine indicata.',
       mmTitle: 'Master mission della settimana', mmEnd: 'finiscono tra', close: 'Chiudi', loading: 'Carico da Atlas Academy…',
       failed: 'Atlas Academy non risponde: riprovo tra 10 minuti.' },
   };
@@ -61,7 +61,10 @@
       .then((r) => { if (!r.ok) throw new Error(r.status + ' ' + path); return r.json(); })
       .finally(() => clearTimeout(t));
   };
-  const norm = (s) => String(s || '').split(/\s+/).filter(Boolean).join(' ');
+  // the game's text has colour tags ([FFFF00] ... [-]): dropped
+  const norm = (s) => String(s || '').replace(/\[[0-9A-Fa-f]{6}\]|\[-\]/g, '').split(/\s+/).filter(Boolean).join(' ');
+  // cut at a word, not in the middle of one
+  const cut = (s, n) => s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, '') + '…';
   const mem = { svts: null, svtsAt: 0, events: new Map(), mm: null };
 
   const servants = async () => {
@@ -91,17 +94,19 @@
   const eventDetail = async (id, map) => {
     if (mem.events.has(id)) return mem.events.get(id);
     const d = await atlas('/nice/NA/event/' + id, 30000);
-    const sv = [], seen = new Set();
-    for (const x of d.svts || []) {
-      if (sv.length >= 2 || seen.has(x.svtId)) continue;
+    // all of them: a "servant of your choice" event lists dozens. Their join messages repeat one text, so with more
+    // than 4 only the first keeps its own.
+    const sv = [], seen = new Set(), list = d.svts || [];
+    for (const x of list) {
+      if (seen.has(x.svtId)) continue;
       seen.add(x.svtId);
       const s = servant(map, x.svtId);
       if (!s || sv.some((y) => y.n === s.n)) continue;   // the same servant can be listed under two ids
-      if (x.joinMessage) s.msg = norm(x.joinMessage).slice(0, 400);
+      if (x.joinMessage && (sv.length === 0 || list.length <= 4)) s.msg = cut(norm(x.joinMessage), 600);
       sv.push(s);
     }
     const det = norm(d.detail);
-    const row = { b: d.banner || d.noticeBanner, ic: d.icon, dt: det && det !== norm(d.name) ? det.slice(0, 500) : undefined,
+    const row = { b: d.banner || d.noticeBanner, ic: d.icon, dt: det && det !== norm(d.name) ? cut(det, 600) : undefined,
       shop: (d.shop || []).length, mis: (d.missions || []).length, lot: !!(d.lotteries || []).length,
       pts: !!((d.pointGroups || []).length || (d.pointBuffs || []).length), tow: !!(d.towers || []).length,
       wb: !!(d.warBoards || []).length, sv: sv.length ? sv : undefined };

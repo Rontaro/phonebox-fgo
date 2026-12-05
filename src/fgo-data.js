@@ -12,7 +12,10 @@
       .then((r) => { if (!r.ok) throw new Error(r.status + ' ' + path); return r.json(); })
       .finally(() => clearTimeout(t));
   };
-  const norm = (s) => String(s || '').split(/\s+/).filter(Boolean).join(' ');
+  // the game's text has colour tags ([FFFF00] ... [-]): dropped
+  const norm = (s) => String(s || '').replace(/\[[0-9A-Fa-f]{6}\]|\[-\]/g, '').split(/\s+/).filter(Boolean).join(' ');
+  // cut at a word, not in the middle of one
+  const cut = (s, n) => s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, '') + '…';
   const mem = { svts: null, svtsAt: 0, events: new Map(), mm: null };
 
   const servants = async () => {
@@ -42,17 +45,19 @@
   const eventDetail = async (id, map) => {
     if (mem.events.has(id)) return mem.events.get(id);
     const d = await atlas('/nice/NA/event/' + id, 30000);
-    const sv = [], seen = new Set();
-    for (const x of d.svts || []) {
-      if (sv.length >= 2 || seen.has(x.svtId)) continue;
+    // all of them: a "servant of your choice" event lists dozens. Their join messages repeat one text, so with more
+    // than 4 only the first keeps its own.
+    const sv = [], seen = new Set(), list = d.svts || [];
+    for (const x of list) {
+      if (seen.has(x.svtId)) continue;
       seen.add(x.svtId);
       const s = servant(map, x.svtId);
       if (!s || sv.some((y) => y.n === s.n)) continue;   // the same servant can be listed under two ids
-      if (x.joinMessage) s.msg = norm(x.joinMessage).slice(0, 400);
+      if (x.joinMessage && (sv.length === 0 || list.length <= 4)) s.msg = cut(norm(x.joinMessage), 600);
       sv.push(s);
     }
     const det = norm(d.detail);
-    const row = { b: d.banner || d.noticeBanner, ic: d.icon, dt: det && det !== norm(d.name) ? det.slice(0, 500) : undefined,
+    const row = { b: d.banner || d.noticeBanner, ic: d.icon, dt: det && det !== norm(d.name) ? cut(det, 600) : undefined,
       shop: (d.shop || []).length, mis: (d.missions || []).length, lot: !!(d.lotteries || []).length,
       pts: !!((d.pointGroups || []).length || (d.pointBuffs || []).length), tow: !!(d.towers || []).length,
       wb: !!(d.warBoards || []).length, sv: sv.length ? sv : undefined };

@@ -58,6 +58,13 @@
   .arts .a .t { font-size: 14px; color: #fff; font-weight: 700; } .arts .a .c { font-size: 12px; color: #94a3b8; margin: 2px 0 6px; }
   .arts .a .m { font-size: 12px; color: #cbd5e1; line-height: 1.4; }
   .facts { margin-top: 8px; } .facts span { display: inline-block; font-size: 12px; color: #cbd5e1; background: rgba(255,255,255,.07); border-radius: 8px; padding: 3px 8px; margin: 0 5px 5px 0; }
+  .sv.more { color: #94a3b8; padding-left: 36px; }
+  .faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; margin-top: 8px; }
+  .faces .f { display: flex; gap: 8px; align-items: center; background: rgba(255,255,255,.04); border-radius: 10px; padding: 5px; min-width: 0; }
+  .faces .f img { width: 40px; height: 40px; border-radius: 8px; flex: none; background: #1e293b; }
+  .faces .f > div { min-width: 0; } .faces .t { font-size: 13px; color: #fff; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .faces .c { font-size: 11px; color: #94a3b8; }
+  .fsheet p.nod { color: #64748b; }
   .fsheet p { font-size: 13px; color: #cbd5e1; line-height: 1.45; }
 
   .gal { position: absolute; inset: 0; background: rgba(11,16,21,.98); border-radius: 14px; display: none; z-index: 6; }
@@ -90,14 +97,14 @@
       summons: 'Summons', gallery: 'gallery ›', nofut: 'No future banners in the game data yet: NA adds them a few days before they start.',
       reset: 'daily reset', mm: 'master missions', camps: 'Campaigns', soon: 'Coming up', startsIn: 'starts in', endsIn: 'ends in',
       rateup: 'Rate-up', shop: (n) => 'Shop: ' + n + ' items', mis: (n) => 'Missions: ' + n, lot: 'Lottery (box)', pts: 'Event points',
-      tow: 'Tower', wb: 'War board', evsv: 'Event servants', camp: 'Campaign running on NA: it applies to the quests it covers until the end shown.',
+      tow: 'Tower', wb: 'War board', evsv: 'Event servants', more: (n) => '+' + n + ' more', nodet: 'Atlas Academy has no details for this event yet: only its name, banner and dates.', camp: 'Campaign running on NA: it applies to the quests it covers until the end shown.',
       mmTitle: "This week's master missions", mmEnd: 'end in', close: 'Close', loading: 'Loading from Atlas Academy…',
       failed: 'Atlas Academy did not answer: trying again in 10 minutes.' },
     it: { d: 'g', wd: ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'], from: 'dal ', until: 'fino a ', coming: 'in arrivo',
       summons: 'Evocazioni', gallery: 'galleria ›', nofut: 'Nessun banner futuro nei dati del gioco: NA li aggiunge pochi giorni prima che inizino.',
       reset: 'reset giornaliero', mm: 'master mission', camps: 'Campagne', soon: 'In arrivo', startsIn: 'inizia tra', endsIn: 'finisce tra',
       rateup: 'In rate-up', shop: (n) => 'Negozio: ' + n + ' oggetti', mis: (n) => 'Missioni: ' + n, lot: 'Lotteria (box)', pts: 'Punti evento',
-      tow: 'Torre', wb: 'War board', evsv: "Servant dell'evento", camp: 'Campagna attiva su NA: vale per tutte le quest a cui si applica fino alla fine indicata.',
+      tow: 'Torre', wb: 'War board', evsv: "Servant dell'evento", more: (n) => '+' + n + ' altri', nodet: 'Atlas Academy non ha ancora dettagli su questo evento: solo nome, banner e date.', camp: 'Campagna attiva su NA: vale per tutte le quest a cui si applica fino alla fine indicata.',
       mmTitle: 'Master mission della settimana', mmEnd: 'finiscono tra', close: 'Chiudi', loading: 'Carico da Atlas Academy…',
       failed: 'Atlas Academy non risponde: riprovo tra 10 minuti.' },
   };
@@ -158,7 +165,10 @@
       .then((r) => { if (!r.ok) throw new Error(r.status + ' ' + path); return r.json(); })
       .finally(() => clearTimeout(t));
   };
-  const norm = (s) => String(s || '').split(/\s+/).filter(Boolean).join(' ');
+  // the game's text has colour tags ([FFFF00] ... [-]): dropped
+  const norm = (s) => String(s || '').replace(/\[[0-9A-Fa-f]{6}\]|\[-\]/g, '').split(/\s+/).filter(Boolean).join(' ');
+  // cut at a word, not in the middle of one
+  const cut = (s, n) => s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, '') + '…';
   const mem = { svts: null, svtsAt: 0, events: new Map(), mm: null };
 
   const servants = async () => {
@@ -188,17 +198,19 @@
   const eventDetail = async (id, map) => {
     if (mem.events.has(id)) return mem.events.get(id);
     const d = await atlas('/nice/NA/event/' + id, 30000);
-    const sv = [], seen = new Set();
-    for (const x of d.svts || []) {
-      if (sv.length >= 2 || seen.has(x.svtId)) continue;
+    // all of them: a "servant of your choice" event lists dozens. Their join messages repeat one text, so with more
+    // than 4 only the first keeps its own.
+    const sv = [], seen = new Set(), list = d.svts || [];
+    for (const x of list) {
+      if (seen.has(x.svtId)) continue;
       seen.add(x.svtId);
       const s = servant(map, x.svtId);
       if (!s || sv.some((y) => y.n === s.n)) continue;   // the same servant can be listed under two ids
-      if (x.joinMessage) s.msg = norm(x.joinMessage).slice(0, 400);
+      if (x.joinMessage && (sv.length === 0 || list.length <= 4)) s.msg = cut(norm(x.joinMessage), 600);
       sv.push(s);
     }
     const det = norm(d.detail);
-    const row = { b: d.banner || d.noticeBanner, ic: d.icon, dt: det && det !== norm(d.name) ? det.slice(0, 500) : undefined,
+    const row = { b: d.banner || d.noticeBanner, ic: d.icon, dt: det && det !== norm(d.name) ? cut(det, 600) : undefined,
       shop: (d.shop || []).length, mis: (d.missions || []).length, lot: !!(d.lotteries || []).length,
       pts: !!((d.pointGroups || []).length || (d.pointBuffs || []).length), tow: !!(d.towers || []).length,
       wb: !!(d.warBoards || []).length, sv: sv.length ? sv : undefined };
@@ -275,8 +287,9 @@
       const sv = (main.sv || [])[0];
       L += '<div class="hero"' + ref({ kind: 'ev', o: main }) + '><img class="bn" src="' + esc(main.b) + '"><div class="in">' + (sv ? art(sv) + ' class="art">' : '') +
         '<div><h3>' + esc(main.n) + '</h3><div class="cd">' + left(main.e) + '<small>' + T.until + day(main.e) + '</small></div>' +
-        (main.sv || []).map((s) => '<div class="sv">' + (s.face ? '<img src="' + esc(s.face) + '">' : '') + '<span>' + esc(s.n) + ' · ' + esc(CLASS(s.cl)) +
-          ' <span style="color:#fbbf24">' + STARS(s.r) + '</span></span></div>').join('') + '</div></div></div>';
+        (main.sv || []).slice(0, 2).map((s) => '<div class="sv">' + (s.face ? '<img src="' + esc(s.face) + '">' : '') + '<span>' + esc(s.n) + ' · ' + esc(CLASS(s.cl)) +
+          ' <span style="color:#fbbf24">' + STARS(s.r) + '</span></span></div>').join('') +
+        ((main.sv || []).length > 2 ? '<div class="sv more">' + T.more(main.sv.length - 2) + '</div>' : '') + '</div></div></div>';
     }
     const ga = fgo.ga || [];
     if (ga.length) L += '<div class="sec">' + T.summons + '<span class="open-gal" id="og">' + T.gallery + '</span></div><div class="ga">' + ga.map((g) => gcard(g, now)).join('') + '</div>' +
@@ -293,6 +306,9 @@
     $('right').innerHTML = R;
   };
   const whenTxt = (o, now) => (o.s > now ? T.startsIn + ' <b>' + left(o.s) + '</b>' : T.endsIn + ' <b>' + left(o.e) + '</b>') + ' · ' + day(o.s) + ' → ' + day(o.e);
+  // many servants (a "servant of your choice" event): faces with name, class and rarity, no art
+  const faces = (list) => '<div class="faces">' + list.map((s) => '<div class="f"><img loading="lazy" src="' + esc(s.face || '') + '"><div><div class="t">' + esc(s.n) +
+    '</div><div class="c">' + esc(CLASS(s.cl)) + ' · <span style="color:#fbbf24">' + STARS(s.r) + '</span></div></div></div>').join('') + '</div>';
   const sheet = (it) => {
     const o = it.o, now = Date.now() / 1000;
     const arts = (list) => '<div class="arts">' + list.map((s) => '<div class="a">' + art(s) + '>' +
@@ -303,7 +319,9 @@
       const f = [o.shop ? T.shop(o.shop) : '', o.mis ? T.mis(o.mis) : '', o.lot ? T.lot : '', o.pts ? T.pts : '', o.tow ? T.tow : '', o.wb ? T.wb : ''].filter(Boolean);
       h = '<img class="big" src="' + esc(o.b) + '"><h2>' + esc(o.n) + '</h2><div class="when">' + whenTxt(o, now) + '</div>' +
         (f.length ? '<div class="facts">' + f.map((x) => '<span>' + esc(x) + '</span>').join('') + '</div>' : '') +
-        (o.dt ? '<p>' + esc(o.dt) + '</p>' : '') + (o.sv ? '<div class="sec" style="margin-top:10px">' + T.evsv + '</div>' + arts(o.sv) : '');
+        (o.dt ? '<p>' + esc(o.dt) + '</p>' : '') + (o.sv ? '<div class="sec" style="margin-top:10px">' + T.evsv + (o.sv.length > 4 ? ' · ' + o.sv.length : '') + '</div>' +
+          (o.sv.length > 4 ? (o.sv[0].msg ? '<p>' + esc(o.sv[0].msg) + '</p>' : '') + faces(o.sv) : arts(o.sv)) : '') +
+        (!f.length && !o.dt && !o.sv ? '<p class="nod">' + T.nodet + '</p>' : '');
     }
     if (it.kind === 'ca') h = '<h2>' + esc(o.n) + '</h2><div class="when">' + whenTxt(o, now) + '</div><p>' + T.camp + '</p>';
     if (it.kind === 'mm') h = '<h2>' + T.mmTitle + '</h2><div class="when">' + T.mmEnd + ' <b>' + left(o.e) + '</b> · ' + day(o.e) + '</div><ol class="mm" style="margin-top:10px;font-size:14px">' +
