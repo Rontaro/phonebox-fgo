@@ -1,0 +1,175 @@
+<!-- PhoneBox FGO: Home tile (Custom HTML, 3 x 2, transparent). The FGO NA rate-ups running now, cross-fading every 6 s,
+     with the featured servants and the time left. Tap: opens the FGO page (on that banner if the fgo-open shortcut exists).
+     Built by build.py: edit src/, not this file. -->
+<meta charset="utf-8">
+<style>
+  body { margin: 0; font-family: Roboto, system-ui, sans-serif; }
+  .s { position: absolute; inset: 0; border-radius: 14px; overflow: hidden; opacity: 0; transition: opacity .8s; background: #111827; }
+  .s.on { opacity: 1; }
+  .s img.bg { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .s .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 8px 6px; display: flex; align-items: center; gap: 5px;
+            background: linear-gradient(transparent, rgba(0,0,0,.8)); }
+  .s .cap img { width: 26px; height: 26px; border-radius: 7px; border: 1px solid rgba(255,255,255,.3); }
+  .s .cap span { margin-left: auto; font-size: 13px; font-weight: 800; color: #fbbf24; text-shadow: 0 1px 3px #000; }
+  .tag { position: absolute; left: 7px; top: 6px; font-size: 10px; font-weight: 800; letter-spacing: .06em; color: #fff; background: rgba(0,0,0,.55); border-radius: 6px; padding: 1px 6px; }
+  .dots { position: absolute; right: 8px; top: 8px; display: flex; gap: 4px; } .dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.4); } .dots i.on { background: #fbbf24; }
+</style>
+<div id="w"></div>
+<script>
+  const PAGE = 'fgo';   // the FGO page's id (add_page.py fills it in)
+
+  const LANG = 'en';         // 'en' or 'it' (add_page.py --lang)
+  const IMG_PROXY = true;    // small copies of the banners through wsrv.nl (add_page.py --no-proxy turns it off)
+  const STR = {
+    en: { d: 'd', wd: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], from: 'from ', until: 'until ', coming: 'coming',
+      summons: 'Summons', gallery: 'gallery ›', nofut: 'No future banners in the game data yet: NA adds them a few days before they start.',
+      reset: 'daily reset', mm: 'master missions', camps: 'Campaigns', soon: 'Coming up', startsIn: 'starts in', endsIn: 'ends in',
+      rateup: 'Rate-up', shop: (n) => 'Shop: ' + n + ' items', mis: (n) => 'Missions: ' + n, lot: 'Lottery (box)', pts: 'Event points',
+      tow: 'Tower', wb: 'War board', evsv: 'Event servants', camp: 'Campaign running on NA: it applies to the quests it covers until the end shown.',
+      mmTitle: "This week's master missions", mmEnd: 'end in', close: 'Close', loading: 'Loading from Atlas Academy…',
+      failed: 'Atlas Academy did not answer: trying again in 10 minutes.' },
+    it: { d: 'g', wd: ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'], from: 'dal ', until: 'fino a ', coming: 'in arrivo',
+      summons: 'Evocazioni', gallery: 'galleria ›', nofut: 'Nessun banner futuro nei dati del gioco: NA li aggiunge pochi giorni prima che inizino.',
+      reset: 'reset giornaliero', mm: 'master mission', camps: 'Campagne', soon: 'In arrivo', startsIn: 'inizia tra', endsIn: 'finisce tra',
+      rateup: 'In rate-up', shop: (n) => 'Negozio: ' + n + ' oggetti', mis: (n) => 'Missioni: ' + n, lot: 'Lotteria (box)', pts: 'Punti evento',
+      tow: 'Torre', wb: 'War board', evsv: "Servant dell'evento", camp: 'Campagna attiva su NA: vale per tutte le quest a cui si applica fino alla fine indicata.',
+      mmTitle: 'Master mission della settimana', mmEnd: 'finiscono tra', close: 'Chiudi', loading: 'Carico da Atlas Academy…',
+      failed: 'Atlas Academy non risponde: riprovo tra 10 minuti.' },
+  };
+  const T = STR[LANG] || STR.en;
+  // a resized copy (wsrv.nl, public image resizer) for small tiles; the original when that fails or the proxy is off
+  const small = (u, w) => u && IMG_PROXY ? 'https://wsrv.nl/?url=' + encodeURIComponent(String(u).replace(/^https?:\/\//, '')) + '&w=' + (w || 520) + '&output=webp&q=80' : (u || '');
+  // a picture that fails: its fallback (data-orig) if it has one, else hidden (Atlas Academy lacks a few event banners)
+  document.addEventListener('error', (e) => { const im = e.target; if (im.tagName !== 'IMG') return;
+    if (im.dataset.orig && im.src !== im.dataset.orig) im.src = im.dataset.orig; else im.style.display = 'none'; }, true);
+  const left = (t) => { const s = Math.max(0, t - Date.now() / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+    return d ? d + T.d + ' ' + h + 'h' : h ? h + 'h ' + m + 'm' : m + 'm'; };
+  const day = (t) => { const d = new Date(t * 1000); return T.wd[d.getDay()] + ' ' + d.getDate() + '/' + (d.getMonth() + 1) + ' ' +
+    String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // ---- FGO NA data straight from Atlas Academy (api.atlasacademy.io, CORS open), no server of your own.
+  // A Custom HTML widget runs in a sandboxed frame with no storage, so everything is kept in memory for as long as the
+  // frame lives (until the panel rebuilds its layout): servants for 7 days, an event's details for good, the weekly
+  // master missions until they end. A full refresh is about 180 KB gzipped, every REFRESH_H hours.
+  const ATLAS = 'https://api.atlasacademy.io';
+  const REFRESH_H = 6;
+  const EV_TYPES = new Set(['eventQuest', 'combineCampaign', 'svtequipCombineCampaign', 'questCampaign', 'warBoard', 'raid',
+    'mcCampaign', 'bulletinBoard', 'loginCampaign']);
+  const atlas = (path, ms) => {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), ms || 30000);
+    return fetch(ATLAS + path, { signal: c.signal })
+      .then((r) => { if (!r.ok) throw new Error(r.status + ' ' + path); return r.json(); })
+      .finally(() => clearTimeout(t));
+  };
+  const norm = (s) => String(s || '').split(/\s+/).filter(Boolean).join(' ');
+  const mem = { svts: null, svtsAt: 0, events: new Map(), mm: null };
+
+  const servants = async () => {
+    if (!mem.svts || Date.now() - mem.svtsAt > 7 * 864e5) {
+      const list = await atlas('/export/NA/basic_servant.json', 60000);
+      mem.svts = new Map(list.map((s) => [s.id, s])); mem.svtsAt = Date.now();
+    }
+    return mem.svts;
+  };
+  // name, class, rarity, face; the first ascension art follows a fixed address (the page falls back to the face)
+  // (overwriteName: the name the game shows now, e.g. once a true name is revealed)
+  const servant = (map, id) => { const s = map.get(id); return s ? { n: s.overwriteName || s.name, cl: s.className, r: s.rarity, face: s.face,
+    art: 'https://static.atlasacademy.io/NA/CharaGraph/' + id + '/' + id + 'a@1.png' } : null; };
+
+  // rate-ups: stone summons open now or within 7 days, not the permanent ones
+  const gachas = async (now, map) => {
+    const out = [];
+    for (const g of await atlas('/export/NA/nice_gacha.json', 60000)) {
+      if (g.type !== 'stone' || g.closedAt <= now || g.openedAt > now + 7 * 86400 || g.closedAt - now > 90 * 86400) continue;
+      out.push({ id: g.id, n: norm(g.name), s: g.openedAt, e: g.closedAt,
+        img: 'https://static.atlasacademy.io/NA/SummonBanners/img_summon_' + g.imageId + '.png',
+        sv: (g.featuredSvtIds || []).slice(0, 4).map((i) => servant(map, i)).filter(Boolean) });
+    }
+    return out.sort((a, b) => (a.s > now) - (b.s > now) || a.e - b.e);
+  };
+
+  const eventDetail = async (id, map) => {
+    if (mem.events.has(id)) return mem.events.get(id);
+    const d = await atlas('/nice/NA/event/' + id, 30000);
+    const sv = [], seen = new Set();
+    for (const x of d.svts || []) {
+      if (sv.length >= 2 || seen.has(x.svtId)) continue;
+      seen.add(x.svtId);
+      const s = servant(map, x.svtId);
+      if (!s || sv.some((y) => y.n === s.n)) continue;   // the same servant can be listed under two ids
+      if (x.joinMessage) s.msg = norm(x.joinMessage).slice(0, 400);
+      sv.push(s);
+    }
+    const det = norm(d.detail);
+    const row = { b: d.banner || d.noticeBanner, ic: d.icon, dt: det && det !== norm(d.name) ? det.slice(0, 500) : undefined,
+      shop: (d.shop || []).length, mis: (d.missions || []).length, lot: !!(d.lotteries || []).length,
+      pts: !!((d.pointGroups || []).length || (d.pointBuffs || []).length), tow: !!(d.towers || []).length,
+      wb: !!(d.warBoards || []).length, sv: sv.length ? sv : undefined };
+    mem.events.set(id, row);
+    return row;
+  };
+
+  const events = async (now, map) => {
+    const list = await atlas('/export/NA/basic_event.json', 30000);
+    // running or announced, not the permanent ones (main story, interludes: they end in years)
+    const pick = list.filter((e) => e.endedAt > now && e.startedAt < now + 14 * 86400 && e.endedAt - now < 120 * 86400 && EV_TYPES.has(e.type))
+      .sort((a, b) => a.endedAt - b.endedAt);
+    const names = new Set(), out = [];
+    for (const e of pick) {
+      const name = norm(e.name);
+      if (e.type === 'questCampaign' && names.has(name)) continue;   // many "AP Cost 1/2" rows: one is enough
+      names.add(name);
+      const row = { id: e.id, n: name, ty: e.type, s: e.startedAt, e: e.endedAt };
+      if (e.type === 'eventQuest' || e.type === 'warBoard' || e.type === 'raid') {
+        try { Object.assign(row, await eventDetail(e.id, map)); } catch (ex) { console.warn('fgo event ' + e.id, ex); }
+      }
+      out.push(row);
+    }
+    return out;
+  };
+
+  const weekly = async (now) => {
+    if (mem.mm && mem.mm.e > now) return mem.mm;
+    const week = (await atlas('/export/NA/nice_master_mission.json', 60000))
+      .find((m) => m.id >= 100000 && m.id < 200000 && m.startedAt <= now && now <= m.endedAt);
+    mem.mm = week ? { e: week.endedAt, l: week.missions.map((x) => norm(x.detail)) } : null;
+    return mem.mm;
+  };
+
+  // full: events, master missions and rate-ups (the page); otherwise the rate-ups only (the Home tile)
+  const fgoState = async (full) => {
+    const now = Date.now() / 1000, map = await servants();
+    const ga = await gachas(now, map);
+    if (!full) return { ga, at: Math.floor(now) };
+    const [ev, mm] = await Promise.all([events(now, map), weekly(now).catch((ex) => { console.warn('fgo master missions', ex); return null; })]);
+    return { ev, mm, ga, at: Math.floor(now) };
+  };
+
+  // calls show(state) now and after every refresh; a failed refresh is tried again in 10 minutes
+  const fgoLive = (full, show, fail) => {
+    const go = () => fgoState(full).then((s) => { show(s); setTimeout(go, REFRESH_H * 3600e3); },
+      (ex) => { console.warn('fgo', ex); if (fail) fail(ex); setTimeout(go, 600e3); });
+    go();
+  };
+
+  let list = [], i = 0, sig = '';
+  const draw = () => {
+    const w = document.getElementById('w');
+    if (!list.length) { w.innerHTML = ''; return; }
+    w.innerHTML = list.map((g, k) => '<div class="s' + (k === i ? ' on' : '') + '"><img class="bg" src="' + esc(small(g.img)) + '" data-orig="' + esc(g.img) + '"><span class="tag">FGO · RATE-UP</span>' +
+      '<div class="cap">' + g.sv.map((s) => s.face ? '<img src="' + esc(s.face) + '">' : '').join('') + '<span class="lt" data-e="' + g.e + '">' + left(g.e) + '</span></div></div>').join('') +
+      (list.length > 1 ? '<div class="dots">' + list.map((_, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join('') + '</div>' : '');
+  };
+  const step = () => { if (list.length < 2) return; i = (i + 1) % list.length;
+    document.querySelectorAll('.s').forEach((el, k) => el.classList.toggle('on', k === i));
+    document.querySelectorAll('.dots i').forEach((el, k) => el.classList.toggle('on', k === i)); };
+  // only the banners open now; the list is rechecked every minute, so one that closes drops out between refreshes
+  let all = [];
+  const pick = () => { const now = Date.now() / 1000, l = all.filter((g) => g.s <= now && g.e > now), s = JSON.stringify(l);
+    if (s === sig) return; sig = s; list = l; i = 0; draw(); };
+  fgoLive(false, (st) => { all = st.ga; pick(); });
+  setInterval(step, 6000);
+  setInterval(() => { pick(); document.querySelectorAll('.lt').forEach((el) => { el.textContent = left(+el.dataset.e); }); }, 60000);
+  // the gallery index goes through the fgo-open shortcut (a push the page reads); without it the panel ignores the run
+  document.addEventListener('click', () => { if (list.length) phonebox.run('fgo-open', all.indexOf(list[i]) + 1); setTimeout(() => phonebox.goto(PAGE), 150); });
+</script>

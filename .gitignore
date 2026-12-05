@@ -1,0 +1,4 @@
+settings-backup-*.json
+__pycache__/
+*.pyc
+.playwright-mcp/

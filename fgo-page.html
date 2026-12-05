@@ -1,0 +1,348 @@
+<!-- PhoneBox FGO: full-page Custom HTML widget (12 x 6, transparent). FGO NA events, rate-ups with a gallery, campaigns,
+     weekly master missions and the daily reset, straight from Atlas Academy. Built by build.py: edit src/, not this file. -->
+<meta charset="utf-8">
+<style>
+  body { margin: 0; font-family: Roboto, system-ui, sans-serif; }
+  .scroll { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
+  .scroll::-webkit-scrollbar { display: none; }
+  .x { position: absolute; top: 10px; right: 10px; font-size: 13px; color: #94a3b8; padding: 6px 12px; border-radius: 12px; background: rgba(255,255,255,.06); }
+  .wrap { position: absolute; inset: 0; display: grid; grid-template-columns: 1.55fr 1fr; gap: 10px; }
+  .col { min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+  .msg { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; color: #94a3b8; text-align: center; padding: 20px; }
+  .hero { background: rgba(20,26,34,.82); border: 1px solid rgba(255,255,255,.08); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; flex: none; }
+  .hero .bn { width: 100%; aspect-ratio: 4 / 1; object-fit: cover; display: block; background: #1e293b; }
+  .hero .in { display: flex; gap: 10px; padding: 9px 10px; }
+  .hero .art { width: 92px; height: 130px; object-fit: cover; object-position: top; border-radius: 10px; flex: none; background: #1e293b; }
+  .hero h3 { margin: 0; font-size: 15px; color: #fff; line-height: 1.25; }
+  .cd { font-size: 22px; font-weight: 800; color: #fbbf24; margin-top: 6px; }
+  .cd small { font-size: 12px; color: #94a3b8; font-weight: 400; margin-left: 6px; }
+  .sv { font-size: 12px; color: #cbd5e1; margin-top: 6px; display: flex; align-items: center; gap: 6px; }
+  .sv img { width: 30px; height: 30px; border-radius: 8px; }
+  .ev { display: flex; gap: 9px; align-items: center; background: rgba(20,26,34,.78); border: 1px solid rgba(255,255,255,.07); border-radius: 12px; padding: 6px; }
+  .ev img { width: 120px; aspect-ratio: 4 / 1; object-fit: cover; border-radius: 7px; flex: none; background: #1e293b; }
+  .ev .t { font-size: 13px; color: #e2e8f0; font-weight: 600; line-height: 1.2; }
+  .ev .w { font-size: 12px; color: #fbbf24; margin-top: 2px; }
+  .box { background: rgba(20,26,34,.78); border: 1px solid rgba(255,255,255,.07); border-radius: 12px; padding: 9px 11px; }
+  .box h4 { margin: 0 0 6px; font-size: 12px; color: #64748b; letter-spacing: .06em; text-transform: uppercase; display: flex; justify-content: space-between; }
+  .mm { margin: 0; padding-left: 16px; font-size: 12px; color: #cbd5e1; line-height: 1.4; }
+  .chip { display: inline-flex; gap: 6px; font-size: 12px; color: #e2e8f0; background: rgba(45,212,191,.12); border: 1px solid rgba(45,212,191,.25);
+          border-radius: 10px; padding: 4px 9px; margin: 0 5px 5px 0; cursor: pointer; }
+  .chip i { font-style: normal; color: #94a3b8; }
+  .rs { display: flex; gap: 8px; }
+  .rs .box { flex: 1; text-align: center; padding: 8px; }
+  .rs .v { font-size: 20px; font-weight: 800; color: #2dd4bf; }
+  .rs .l { font-size: 11px; color: #94a3b8; }
+
+  .ga { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .gc { background: rgba(20,26,34,.82); border: 1px solid rgba(255,255,255,.08); border-radius: 12px; overflow: hidden; position: relative; }
+  .gc .im { width: 100%; aspect-ratio: 2.33 / 1; object-fit: cover; display: block; background: #1e293b; }
+  .gc .ft { display: flex; align-items: center; gap: 5px; padding: 5px 7px; }
+  .gc .ft img { width: 28px; height: 28px; border-radius: 7px; }
+  .gc .ft span { font-size: 12px; color: #fbbf24; margin-left: auto; font-weight: 700; white-space: nowrap; }
+  .gc .soon { position: absolute; left: 6px; top: 6px; font-size: 11px; font-weight: 700; background: #2dd4bf; color: #0b1015; border-radius: 6px; padding: 1px 6px; }
+  .left-badge { position: absolute; right: 6px; top: 6px; font-size: 13px; font-weight: 800; color: #fbbf24; background: rgba(0,0,0,.78);
+                border: 1px solid rgba(251,191,36,.5); border-radius: 8px; padding: 2px 8px; }
+  .sec { font-size: 12px; font-weight: 700; color: #64748b; letter-spacing: .06em; text-transform: uppercase; margin: 2px 2px 0; }
+  .open-gal { float: right; font-size: 11px; color: #2dd4bf; letter-spacing: 0; text-transform: none; }
+  .nofut { font-size: 12px; color: #64748b; margin: 2px 2px 0; }
+
+  .fsheet { position: absolute; inset: 0; background: rgba(11,16,21,.97); border: 1px solid rgba(255,255,255,.1); border-radius: 14px; display: none; z-index: 5; }
+  .fsheet.on { display: block; }
+  .fsheet .in { position: absolute; inset: 0; padding: 12px; box-sizing: border-box; }
+  .fsheet .big { width: 100%; max-height: 150px; object-fit: contain; border-radius: 10px; display: block; margin-bottom: 8px; }
+  .fsheet h2 { margin: 0 70px 4px 0; font-size: 17px; color: #fff; }
+  .fsheet .when, .gal .when { font-size: 13px; color: #94a3b8; } .fsheet .when b, .gal .when b { color: #fbbf24; font-size: 15px; }
+  .arts { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .arts .a { display: flex; gap: 9px; flex: 1; min-width: 300px; background: rgba(255,255,255,.04); border-radius: 12px; padding: 8px; }
+  .arts .a img { width: 110px; height: 155px; object-fit: cover; object-position: top; border-radius: 9px; flex: none; }
+  .arts .a .t { font-size: 14px; color: #fff; font-weight: 700; } .arts .a .c { font-size: 12px; color: #94a3b8; margin: 2px 0 6px; }
+  .arts .a .m { font-size: 12px; color: #cbd5e1; line-height: 1.4; }
+  .facts { margin-top: 8px; } .facts span { display: inline-block; font-size: 12px; color: #cbd5e1; background: rgba(255,255,255,.07); border-radius: 8px; padding: 3px 8px; margin: 0 5px 5px 0; }
+  .fsheet p { font-size: 13px; color: #cbd5e1; line-height: 1.45; }
+
+  .gal { position: absolute; inset: 0; background: rgba(11,16,21,.98); border-radius: 14px; display: none; z-index: 6; }
+  .gal.on { display: flex; }
+  .gal .lst { width: 190px; flex: none; padding: 8px; box-sizing: border-box; display: flex; flex-direction: column; gap: 7px; }
+  .gal .lst .it { border-radius: 10px; overflow: hidden; border: 2px solid transparent; position: relative; flex: none; }
+  .gal .lst .it.on { border-color: #fbbf24; }
+  .gal .lst .it img { width: 100%; aspect-ratio: 2.33 / 1; object-fit: cover; display: block; }
+  .gal .lst .it span { position: absolute; right: 4px; bottom: 4px; font-size: 12px; font-weight: 800; color: #fbbf24; text-shadow: 0 1px 3px #000;
+                       background: rgba(0,0,0,.78); border-radius: 6px; padding: 1px 6px; }
+  .gal .main { flex: 1; min-width: 0; padding: 10px 12px; box-sizing: border-box; }
+  .gal .main .big { width: 100%; max-height: 170px; object-fit: contain; border-radius: 10px; display: block; }
+  .gal .main h2 { margin: 6px 70px 2px 0; font-size: 16px; color: #fff; }
+  .gal .sv2 { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+  .gal .sv2 .c { flex: 1; min-width: 200px; max-width: 320px; text-align: center; }
+  .gal .sv2 .c img { width: 100%; aspect-ratio: 512 / 724; object-fit: cover; object-position: top; border-radius: 12px; background: #1e293b; }
+  .gal .sv2 .c .t { font-size: 14px; font-weight: 700; color: #fff; margin-top: 4px; }
+  .gal .sv2 .c .k { font-size: 12px; color: #94a3b8; }
+</style>
+<div class="msg" id="msg"></div><div class="wrap"><div class="col scroll" id="left"></div><div class="col scroll" id="right"></div></div>
+<div class="fsheet" id="sh"><div class="in scroll" id="shin"></div><span class="x" id="shx"></span></div>
+<div class="gal" id="gal"><div class="lst scroll" id="glst"></div><div class="main scroll" id="gmain"></div><span class="x" id="galx"></span></div>
+<script>
+  const NAV = { prev: '', next: '' };   // neighbouring page ids, for a sideways swipe (add_page.py fills them in)
+
+  const LANG = 'en';         // 'en' or 'it' (add_page.py --lang)
+  const IMG_PROXY = true;    // small copies of the banners through wsrv.nl (add_page.py --no-proxy turns it off)
+  const STR = {
+    en: { d: 'd', wd: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], from: 'from ', until: 'until ', coming: 'coming',
+      summons: 'Summons', gallery: 'gallery ›', nofut: 'No future banners in the game data yet: NA adds them a few days before they start.',
+      reset: 'daily reset', mm: 'master missions', camps: 'Campaigns', soon: 'Coming up', startsIn: 'starts in', endsIn: 'ends in',
+      rateup: 'Rate-up', shop: (n) => 'Shop: ' + n + ' items', mis: (n) => 'Missions: ' + n, lot: 'Lottery (box)', pts: 'Event points',
+      tow: 'Tower', wb: 'War board', evsv: 'Event servants', camp: 'Campaign running on NA: it applies to the quests it covers until the end shown.',
+      mmTitle: "This week's master missions", mmEnd: 'end in', close: 'Close', loading: 'Loading from Atlas Academy…',
+      failed: 'Atlas Academy did not answer: trying again in 10 minutes.' },
+    it: { d: 'g', wd: ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'], from: 'dal ', until: 'fino a ', coming: 'in arrivo',
+      summons: 'Evocazioni', gallery: 'galleria ›', nofut: 'Nessun banner futuro nei dati del gioco: NA li aggiunge pochi giorni prima che inizino.',
+      reset: 'reset giornaliero', mm: 'master mission', camps: 'Campagne', soon: 'In arrivo', startsIn: 'inizia tra', endsIn: 'finisce tra',
+      rateup: 'In rate-up', shop: (n) => 'Negozio: ' + n + ' oggetti', mis: (n) => 'Missioni: ' + n, lot: 'Lotteria (box)', pts: 'Punti evento',
+      tow: 'Torre', wb: 'War board', evsv: "Servant dell'evento", camp: 'Campagna attiva su NA: vale per tutte le quest a cui si applica fino alla fine indicata.',
+      mmTitle: 'Master mission della settimana', mmEnd: 'finiscono tra', close: 'Chiudi', loading: 'Carico da Atlas Academy…',
+      failed: 'Atlas Academy non risponde: riprovo tra 10 minuti.' },
+  };
+  const T = STR[LANG] || STR.en;
+  // a resized copy (wsrv.nl, public image resizer) for small tiles; the original when that fails or the proxy is off
+  const small = (u, w) => u && IMG_PROXY ? 'https://wsrv.nl/?url=' + encodeURIComponent(String(u).replace(/^https?:\/\//, '')) + '&w=' + (w || 520) + '&output=webp&q=80' : (u || '');
+  // a picture that fails: its fallback (data-orig) if it has one, else hidden (Atlas Academy lacks a few event banners)
+  document.addEventListener('error', (e) => { const im = e.target; if (im.tagName !== 'IMG') return;
+    if (im.dataset.orig && im.src !== im.dataset.orig) im.src = im.dataset.orig; else im.style.display = 'none'; }, true);
+  const left = (t) => { const s = Math.max(0, t - Date.now() / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+    return d ? d + T.d + ' ' + h + 'h' : h ? h + 'h ' + m + 'm' : m + 'm'; };
+  const day = (t) => { const d = new Date(t * 1000); return T.wd[d.getDay()] + ' ' + d.getDate() + '/' + (d.getMonth() + 1) + ' ' +
+    String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  // a sideways swipe turns the page (NAV: the neighbouring page ids), a vertical drag scrolls a .scroll box with momentum
+  // (the panel's WebView does not fling inside a frame); dragged() tells a tap from the end of a drag
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let dragAt = 0;
+  const dragged = () => Date.now() - dragAt < 350;
+  document.documentElement.style.touchAction = 'pan-y';
+  (() => {
+    let x0 = null, y0 = 0, t0 = 0, axis = null, box = null, s0 = 0, manual = false, v = 0, ly = 0, lt = 0, raf = 0;
+    document.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) { x0 = null; return; }
+      const t = e.touches[0]; x0 = t.clientX; y0 = ly = t.clientY; t0 = lt = performance.now(); axis = null; v = 0; manual = false;
+      cancelAnimationFrame(raf); box = e.target.closest('.scroll'); s0 = box ? box.scrollTop : 0;
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => {
+      if (x0 === null) return;
+      const t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      if (!axis && Math.hypot(dx, dy) > 8) axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      if (!axis) return;
+      dragAt = Date.now();
+      if (axis !== 'y' || !box) return;
+      if (!manual && Math.abs(dy) > 24 && box.scrollTop === s0 && box.scrollHeight > box.clientHeight + 2) manual = true;
+      if (manual) { box.scrollTop = s0 - dy; const n = performance.now(); v = (ly - t.clientY) / Math.max(1, n - lt); ly = t.clientY; lt = n; }
+    }, { passive: true });
+    const end = (e) => {
+      if (x0 === null) return;
+      const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0, dt = performance.now() - t0; x0 = null;
+      if (axis === 'x' && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3 && dt < 900) { const to = dx < 0 ? NAV.next : NAV.prev; if (to) phonebox.goto(to); return; }
+      if (manual && box) { const el = box; let vel = v * 16;
+        const step = () => { if (Math.abs(vel) < 0.4) return; el.scrollTop += vel; vel *= 0.94; raf = requestAnimationFrame(step); }; step(); }
+    };
+    document.addEventListener('touchend', end, { passive: true });
+    document.addEventListener('touchcancel', end, { passive: true });
+  })();
+  // ---- FGO NA data straight from Atlas Academy (api.atlasacademy.io, CORS open), no server of your own.
+  // A Custom HTML widget runs in a sandboxed frame with no storage, so everything is kept in memory for as long as the
+  // frame lives (until the panel rebuilds its layout): servants for 7 days, an event's details for good, the weekly
+  // master missions until they end. A full refresh is about 180 KB gzipped, every REFRESH_H hours.
+  const ATLAS = 'https://api.atlasacademy.io';
+  const REFRESH_H = 6;
+  const EV_TYPES = new Set(['eventQuest', 'combineCampaign', 'svtequipCombineCampaign', 'questCampaign', 'warBoard', 'raid',
+    'mcCampaign', 'bulletinBoard', 'loginCampaign']);
+  const atlas = (path, ms) => {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), ms || 30000);
+    return fetch(ATLAS + path, { signal: c.signal })
+      .then((r) => { if (!r.ok) throw new Error(r.status + ' ' + path); return r.json(); })
+      .finally(() => clearTimeout(t));
+  };
+  const norm = (s) => String(s || '').split(/\s+/).filter(Boolean).join(' ');
+  const mem = { svts: null, svtsAt: 0, events: new Map(), mm: null };
+
+  const servants = async () => {
+    if (!mem.svts || Date.now() - mem.svtsAt > 7 * 864e5) {
+      const list = await atlas('/export/NA/basic_servant.json', 60000);
+      mem.svts = new Map(list.map((s) => [s.id, s])); mem.svtsAt = Date.now();
+    }
+    return mem.svts;
+  };
+  // name, class, rarity, face; the first ascension art follows a fixed address (the page falls back to the face)
+  // (overwriteName: the name the game shows now, e.g. once a true name is revealed)
+  const servant = (map, id) => { const s = map.get(id); return s ? { n: s.overwriteName || s.name, cl: s.className, r: s.rarity, face: s.face,
+    art: 'https://static.atlasacademy.io/NA/CharaGraph/' + id + '/' + id + 'a@1.png' } : null; };
+
+  // rate-ups: stone summons open now or within 7 days, not the permanent ones
+  const gachas = async (now, map) => {
+    const out = [];
+    for (const g of await atlas('/export/NA/nice_gacha.json', 60000)) {
+      if (g.type !== 'stone' || g.closedAt <= now || g.openedAt > now + 7 * 86400 || g.closedAt - now > 90 * 86400) continue;
+      out.push({ id: g.id, n: norm(g.name), s: g.openedAt, e: g.closedAt,
+        img: 'https://static.atlasacademy.io/NA/SummonBanners/img_summon_' + g.imageId + '.png',
+        sv: (g.featuredSvtIds || []).slice(0, 4).map((i) => servant(map, i)).filter(Boolean) });
+    }
+    return out.sort((a, b) => (a.s > now) - (b.s > now) || a.e - b.e);
+  };
+
+  const eventDetail = async (id, map) => {
+    if (mem.events.has(id)) return mem.events.get(id);
+    const d = await atlas('/nice/NA/event/' + id, 30000);
+    const sv = [], seen = new Set();
+    for (const x of d.svts || []) {
+      if (sv.length >= 2 || seen.has(x.svtId)) continue;
+      seen.add(x.svtId);
+      const s = servant(map, x.svtId);
+      if (!s || sv.some((y) => y.n === s.n)) continue;   // the same servant can be listed under two ids
+      if (x.joinMessage) s.msg = norm(x.joinMessage).slice(0, 400);
+      sv.push(s);
+    }
+    const det = norm(d.detail);
+    const row = { b: d.banner || d.noticeBanner, ic: d.icon, dt: det && det !== norm(d.name) ? det.slice(0, 500) : undefined,
+      shop: (d.shop || []).length, mis: (d.missions || []).length, lot: !!(d.lotteries || []).length,
+      pts: !!((d.pointGroups || []).length || (d.pointBuffs || []).length), tow: !!(d.towers || []).length,
+      wb: !!(d.warBoards || []).length, sv: sv.length ? sv : undefined };
+    mem.events.set(id, row);
+    return row;
+  };
+
+  const events = async (now, map) => {
+    const list = await atlas('/export/NA/basic_event.json', 30000);
+    // running or announced, not the permanent ones (main story, interludes: they end in years)
+    const pick = list.filter((e) => e.endedAt > now && e.startedAt < now + 14 * 86400 && e.endedAt - now < 120 * 86400 && EV_TYPES.has(e.type))
+      .sort((a, b) => a.endedAt - b.endedAt);
+    const names = new Set(), out = [];
+    for (const e of pick) {
+      const name = norm(e.name);
+      if (e.type === 'questCampaign' && names.has(name)) continue;   // many "AP Cost 1/2" rows: one is enough
+      names.add(name);
+      const row = { id: e.id, n: name, ty: e.type, s: e.startedAt, e: e.endedAt };
+      if (e.type === 'eventQuest' || e.type === 'warBoard' || e.type === 'raid') {
+        try { Object.assign(row, await eventDetail(e.id, map)); } catch (ex) { console.warn('fgo event ' + e.id, ex); }
+      }
+      out.push(row);
+    }
+    return out;
+  };
+
+  const weekly = async (now) => {
+    if (mem.mm && mem.mm.e > now) return mem.mm;
+    const week = (await atlas('/export/NA/nice_master_mission.json', 60000))
+      .find((m) => m.id >= 100000 && m.id < 200000 && m.startedAt <= now && now <= m.endedAt);
+    mem.mm = week ? { e: week.endedAt, l: week.missions.map((x) => norm(x.detail)) } : null;
+    return mem.mm;
+  };
+
+  // full: events, master missions and rate-ups (the page); otherwise the rate-ups only (the Home tile)
+  const fgoState = async (full) => {
+    const now = Date.now() / 1000, map = await servants();
+    const ga = await gachas(now, map);
+    if (!full) return { ga, at: Math.floor(now) };
+    const [ev, mm] = await Promise.all([events(now, map), weekly(now).catch((ex) => { console.warn('fgo master missions', ex); return null; })]);
+    return { ev, mm, ga, at: Math.floor(now) };
+  };
+
+  // calls show(state) now and after every refresh; a failed refresh is tried again in 10 minutes
+  const fgoLive = (full, show, fail) => {
+    const go = () => fgoState(full).then((s) => { show(s); setTimeout(go, REFRESH_H * 3600e3); },
+      (ex) => { console.warn('fgo', ex); if (fail) fail(ex); setTimeout(go, 600e3); });
+    go();
+  };
+
+  let fgo = null;
+  const $ = (id) => document.getElementById(id);
+  $('shx').textContent = $('galx').textContent = T.close;
+  const STARS = (r) => r ? '★'.repeat(r) : '';
+  const CLASS = (c) => String(c || '').replace(/([A-Z])/g, ' $1').replace(/^./, (x) => x.toUpperCase());
+  // the first ascension art, or the face when there is none at the usual address
+  const art = (s) => '<img loading="lazy" src="' + esc(s.art || s.face || '') + '" data-orig="' + esc(s.face || '') + '"';
+  // daily reset: NA turns over at 04:00 UTC
+  const nextReset = () => { const d = new Date(); d.setUTCHours(4, 0, 0, 0); if (d <= new Date()) d.setUTCDate(d.getUTCDate() + 1); return d.getTime() / 1000; };
+  const items = [];   // what each data-k points at
+  const ref = (o) => { items.push(o); return ' data-k="' + (items.length - 1) + '"'; };
+  const gcard = (g, now) => '<div class="gc"' + ref({ kind: 'ga', o: g }) + '><img class="im" loading="lazy" src="' + esc(small(g.img)) + '" data-orig="' + esc(g.img) + '">' +
+    (g.s > now ? '<span class="soon">' + T.from + day(g.s) + '</span>' : '<span class="left-badge">⏳ ' + left(g.e) + '</span>') + '<div class="ft">' +
+    g.sv.map((s) => s.face ? '<img src="' + esc(s.face) + '">' : '').join('') + '<span>' + (g.s > now ? T.coming : T.until + day(g.e)) + '</span></div></div>';
+  const render = () => {
+    if (!fgo) return;
+    $('msg').textContent = '';
+    items.length = 0;
+    const now = Date.now() / 1000;
+    const quests = fgo.ev.filter((e) => e.b && e.s <= now);
+    const main = quests.find((e) => e.sv) || quests[0];
+    let L = '';
+    if (main) {
+      const sv = (main.sv || [])[0];
+      L += '<div class="hero"' + ref({ kind: 'ev', o: main }) + '><img class="bn" src="' + esc(main.b) + '"><div class="in">' + (sv ? art(sv) + ' class="art">' : '') +
+        '<div><h3>' + esc(main.n) + '</h3><div class="cd">' + left(main.e) + '<small>' + T.until + day(main.e) + '</small></div>' +
+        (main.sv || []).map((s) => '<div class="sv">' + (s.face ? '<img src="' + esc(s.face) + '">' : '') + '<span>' + esc(s.n) + ' · ' + esc(CLASS(s.cl)) +
+          ' <span style="color:#fbbf24">' + STARS(s.r) + '</span></span></div>').join('') + '</div></div></div>';
+    }
+    const ga = fgo.ga || [];
+    if (ga.length) L += '<div class="sec">' + T.summons + '<span class="open-gal" id="og">' + T.gallery + '</span></div><div class="ga">' + ga.map((g) => gcard(g, now)).join('') + '</div>' +
+      (ga.some((g) => g.s > now) ? '' : '<div class="nofut">' + T.nofut + '</div>');
+    $('left').innerHTML = L;
+    let R = '<div class="rs"><div class="box"><div class="v">' + left(nextReset()) + '</div><div class="l">' + T.reset + '</div></div>' +
+      (fgo.mm ? '<div class="box"' + ref({ kind: 'mm', o: fgo.mm }) + '><div class="v">' + left(fgo.mm.e) + '</div><div class="l">' + T.mm + '</div></div>' : '') + '</div>';
+    R += quests.filter((e) => e !== main).map((e) => '<div class="ev"' + ref({ kind: 'ev', o: e }) + '><img src="' + esc(e.b) + '"><div><div class="t">' + esc(e.n) + '</div>' +
+      '<div class="w">' + left(e.e) + '</div></div></div>').join('');
+    const camps = fgo.ev.filter((e) => !e.b && e.s <= now);
+    if (camps.length) R += '<div class="box"><h4>' + T.camps + '</h4>' + camps.map((e) => '<span class="chip"' + ref({ kind: 'ca', o: e }) + '>' + esc(e.n) + '<i>' + left(e.e) + '</i></span>').join('') + '</div>';
+    const soon = fgo.ev.filter((e) => e.s > now);
+    if (soon.length) R += '<div class="box"><h4>' + T.soon + '</h4>' + soon.map((e) => '<span class="chip"' + ref({ kind: e.b ? 'ev' : 'ca', o: e }) + '>' + esc(e.n) + '<i>' + T.from + day(e.s) + '</i></span>').join('') + '</div>';
+    $('right').innerHTML = R;
+  };
+  const whenTxt = (o, now) => (o.s > now ? T.startsIn + ' <b>' + left(o.s) + '</b>' : T.endsIn + ' <b>' + left(o.e) + '</b>') + ' · ' + day(o.s) + ' → ' + day(o.e);
+  const sheet = (it) => {
+    const o = it.o, now = Date.now() / 1000;
+    const arts = (list) => '<div class="arts">' + list.map((s) => '<div class="a">' + art(s) + '>' +
+      '<div><div class="t">' + esc(s.n) + '</div><div class="c">' + esc(CLASS(s.cl)) + ' · <span style="color:#fbbf24">' + STARS(s.r) + '</span></div>' +
+      (s.msg ? '<div class="m">' + esc(s.msg) + '</div>' : '') + '</div></div>').join('') + '</div>';
+    let h = '';
+    if (it.kind === 'ev') {
+      const f = [o.shop ? T.shop(o.shop) : '', o.mis ? T.mis(o.mis) : '', o.lot ? T.lot : '', o.pts ? T.pts : '', o.tow ? T.tow : '', o.wb ? T.wb : ''].filter(Boolean);
+      h = '<img class="big" src="' + esc(o.b) + '"><h2>' + esc(o.n) + '</h2><div class="when">' + whenTxt(o, now) + '</div>' +
+        (f.length ? '<div class="facts">' + f.map((x) => '<span>' + esc(x) + '</span>').join('') + '</div>' : '') +
+        (o.dt ? '<p>' + esc(o.dt) + '</p>' : '') + (o.sv ? '<div class="sec" style="margin-top:10px">' + T.evsv + '</div>' + arts(o.sv) : '');
+    }
+    if (it.kind === 'ca') h = '<h2>' + esc(o.n) + '</h2><div class="when">' + whenTxt(o, now) + '</div><p>' + T.camp + '</p>';
+    if (it.kind === 'mm') h = '<h2>' + T.mmTitle + '</h2><div class="when">' + T.mmEnd + ' <b>' + left(o.e) + '</b> · ' + day(o.e) + '</div><ol class="mm" style="margin-top:10px;font-size:14px">' +
+      o.l.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ol>';
+    $('shin').innerHTML = h; $('shin').scrollTop = 0;
+    $('sh').classList.add('on');
+  };
+  const gallery = (k) => {
+    const ga = (fgo && fgo.ga) || []; if (!ga.length) return;
+    const sel = Math.max(0, Math.min(ga.length - 1, k || 0)), now = Date.now() / 1000, g = ga[sel];
+    $('glst').innerHTML = ga.map((x, i) => '<div class="it' + (i === sel ? ' on' : '') + '" data-g="' + i + '"><img src="' + esc(small(x.img, 360)) + '" data-orig="' + esc(x.img) + '"><span>' +
+      (x.s > now ? T.from + day(x.s) : left(x.e)) + '</span></div>').join('');
+    $('gmain').innerHTML = '<img class="big" src="' + esc(g.img) + '"><h2>' + esc(g.n) + '</h2><div class="when">' + whenTxt(g, now) + '</div>' +
+      '<div class="sv2">' + g.sv.map((s) => '<div class="c">' + art(s) + '><div class="t">' + esc(s.n) + '</div>' +
+        '<div class="k">' + esc(CLASS(s.cl)) + ' · <span style="color:#fbbf24">' + STARS(s.r) + '</span></div></div>').join('') + '</div>';
+    $('gmain').scrollTop = 0;
+    $('gal').classList.add('on');
+  };
+  $('glst').addEventListener('click', (e) => { const t = e.target.closest('[data-g]'); if (t && !dragged()) gallery(+t.dataset.g); });
+  $('galx').addEventListener('click', () => $('gal').classList.remove('on'));
+  $('shx').addEventListener('click', () => $('sh').classList.remove('on'));
+  document.querySelector('.wrap').addEventListener('click', (e) => {
+    if (dragged()) return;
+    if (e.target.closest('#og')) { gallery(0); return; }
+    const t = e.target.closest('[data-k]'); if (!t) return;
+    const it = items[+t.dataset.k];
+    if (it.kind === 'ga') gallery((fgo.ga || []).indexOf(it.o)); else sheet(it);
+  });
+
+  // The Home tile asks for a banner through the fgo-open shortcut, which pushes "fgo-open" = banner number + 1 (frames
+  // share no storage, so the request goes through the agent): a fresh one (< 20 s) opens the gallery on it, once.
+  let openSeen = 0, wanted = -1;
+  const openReq = (d) => { const it = d && (d.items || d); const p = it && it['fgo-open']; if (!p || !p.at || p.at <= openSeen) return;
+    openSeen = p.at; if (Date.now() - p.at < 20000) { wanted = (Number(p.data && (p.data.value ?? p.data)) || 1) - 1; if (fgo) { gallery(wanted); wanted = -1; } } };
+  if (phonebox.data && phonebox.data.push) { const it = phonebox.data.push.items || phonebox.data.push; openSeen = (it['fgo-open'] && it['fgo-open'].at) || 0; }
+  phonebox.on('push', openReq);
+
+  $('msg').textContent = T.loading;
+  fgoLive(true, (s) => { fgo = s; render(); if (wanted >= 0) { gallery(wanted); wanted = -1; } },
+    () => { if (!fgo) $('msg').textContent = T.failed; });
+  setInterval(() => { if (!$('sh').classList.contains('on')) render(); }, 30000);
+</script>

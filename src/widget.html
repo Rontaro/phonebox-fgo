@@ -1,0 +1,45 @@
+<!-- PhoneBox FGO: Home tile (Custom HTML, 3 x 2, transparent). The FGO NA rate-ups running now, cross-fading every 6 s,
+     with the featured servants and the time left. Tap: opens the FGO page (on that banner if the fgo-open shortcut exists).
+     Built by build.py: edit src/, not this file. -->
+<meta charset="utf-8">
+<style>
+  body { margin: 0; font-family: Roboto, system-ui, sans-serif; }
+  .s { position: absolute; inset: 0; border-radius: 14px; overflow: hidden; opacity: 0; transition: opacity .8s; background: #111827; }
+  .s.on { opacity: 1; }
+  .s img.bg { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .s .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 8px 6px; display: flex; align-items: center; gap: 5px;
+            background: linear-gradient(transparent, rgba(0,0,0,.8)); }
+  .s .cap img { width: 26px; height: 26px; border-radius: 7px; border: 1px solid rgba(255,255,255,.3); }
+  .s .cap span { margin-left: auto; font-size: 13px; font-weight: 800; color: #fbbf24; text-shadow: 0 1px 3px #000; }
+  .tag { position: absolute; left: 7px; top: 6px; font-size: 10px; font-weight: 800; letter-spacing: .06em; color: #fff; background: rgba(0,0,0,.55); border-radius: 6px; padding: 1px 6px; }
+  .dots { position: absolute; right: 8px; top: 8px; display: flex; gap: 4px; } .dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.4); } .dots i.on { background: #fbbf24; }
+</style>
+<div id="w"></div>
+<script>
+  const PAGE = 'fgo';   // the FGO page's id (add_page.py fills it in)
+
+{{common.js}}
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+{{fgo-data.js}}
+
+  let list = [], i = 0, sig = '';
+  const draw = () => {
+    const w = document.getElementById('w');
+    if (!list.length) { w.innerHTML = ''; return; }
+    w.innerHTML = list.map((g, k) => '<div class="s' + (k === i ? ' on' : '') + '"><img class="bg" src="' + esc(small(g.img)) + '" data-orig="' + esc(g.img) + '"><span class="tag">FGO · RATE-UP</span>' +
+      '<div class="cap">' + g.sv.map((s) => s.face ? '<img src="' + esc(s.face) + '">' : '').join('') + '<span class="lt" data-e="' + g.e + '">' + left(g.e) + '</span></div></div>').join('') +
+      (list.length > 1 ? '<div class="dots">' + list.map((_, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join('') + '</div>' : '');
+  };
+  const step = () => { if (list.length < 2) return; i = (i + 1) % list.length;
+    document.querySelectorAll('.s').forEach((el, k) => el.classList.toggle('on', k === i));
+    document.querySelectorAll('.dots i').forEach((el, k) => el.classList.toggle('on', k === i)); };
+  // only the banners open now; the list is rechecked every minute, so one that closes drops out between refreshes
+  let all = [];
+  const pick = () => { const now = Date.now() / 1000, l = all.filter((g) => g.s <= now && g.e > now), s = JSON.stringify(l);
+    if (s === sig) return; sig = s; list = l; i = 0; draw(); };
+  fgoLive(false, (st) => { all = st.ga; pick(); });
+  setInterval(step, 6000);
+  setInterval(() => { pick(); document.querySelectorAll('.lt').forEach((el) => { el.textContent = left(+el.dataset.e); }); }, 60000);
+  // the gallery index goes through the fgo-open shortcut (a push the page reads); without it the panel ignores the run
+  document.addEventListener('click', () => { if (list.length) phonebox.run('fgo-open', all.indexOf(list[i]) + 1); setTimeout(() => phonebox.goto(PAGE), 150); });
+</script>
