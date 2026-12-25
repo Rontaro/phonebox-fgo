@@ -5,6 +5,7 @@ Run it on the PC where PhoneBox runs: it talks to the local settings API on http
   python add_page.py                 add the "fgo" page (or update it) before the last page, and the Home tile
   python add_page.py --lang it       Italian text
   python add_page.py --region JP     the Japanese server (English names where Atlas Academy has them)
+  python add_page.py --follow "Morgan, Oberon"   servants to follow: when they come next, on the page and the tile (NA)
   python add_page.py --no-tile       the page only
   python add_page.py --no-proxy      load the banners at full size from Atlas Academy, not through wsrv.nl
   python add_page.py --remove        remove the page, the tile and the shortcut again
@@ -23,11 +24,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE_ID, TILE_ID, SHORTCUT_ID = "fgo", "fgo-rateup", "fgo-open"
 
 
-def html(name, lang, region, proxy, consts):
+def html(name, lang, region, proxy, follow, consts):
     with open(os.path.join(HERE, name), encoding="utf-8") as f:
         h = f.read()
     h = h.replace("const LANG = 'en';", f"const LANG = {json.dumps(lang)};", 1)
     h = h.replace("const REGION = 'NA';", f"const REGION = {json.dumps(region)};", 1)
+    h = h.replace("const FOLLOW = [];", f"const FOLLOW = {json.dumps(follow)};", 1)
     if not proxy:
         h = h.replace("const IMG_PROXY = true;", "const IMG_PROXY = false;", 1)
     for old, new in consts:
@@ -53,11 +55,14 @@ def main():
     ap.add_argument("--title", default="FGO", help="page title")
     ap.add_argument("--lang", default="en", choices=["en", "it"], help="text language")
     ap.add_argument("--region", default="NA", choices=["NA", "JP"], help="game server")
+    ap.add_argument("--follow", default="", metavar="NAMES", help='servants to follow, separated by commas: "Morgan, Oberon"')
     ap.add_argument("--no-tile", action="store_true", help="do not add the Home tile")
     ap.add_argument("--no-proxy", action="store_true", help="do not resize the banners through wsrv.nl")
     ap.add_argument("--agent", default=BASE, help="the agent's address, on this PC (default %(default)s)")
     a = ap.parse_args()
     base = a.agent.rstrip("/")
+    # "<" would end the widget's script early if a name held "</script"
+    follow = [n.strip() for n in a.follow.replace("<", "").split(",") if n.strip()]
     if not base.startswith(("http://127.0.0.1:", "http://localhost:")):
         ap.error("--agent must be the agent on this PC: http://127.0.0.1:<port>")
 
@@ -87,7 +92,7 @@ def main():
         enabled = [p["id"] for p in pages if p.get("enabled", True)]
         i = enabled.index(PAGE_ID)
         nav = {"prev": enabled[i - 1], "next": enabled[(i + 1) % len(enabled)]}
-        body = html("fgo-page.html", a.lang, a.region, not a.no_proxy,
+        body = html("fgo-page.html", a.lang, a.region, not a.no_proxy, follow,
                     [("const NAV = { prev: '', next: '' };", "const NAV = " + json.dumps(nav) + ";")])
         w = next((w for w in page["widgets"] if w["id"] == "w"), None)
         if w is None:
@@ -96,7 +101,7 @@ def main():
         else:
             w.setdefault("options", {}).update(html=body, transparent=True)
         if home and not a.no_tile:
-            body = html("fgo-widget.html", a.lang, a.region, not a.no_proxy,
+            body = html("fgo-widget.html", a.lang, a.region, not a.no_proxy, follow,
                         [("const PAGE = 'fgo';", "const PAGE = " + json.dumps(PAGE_ID) + ";")])
             tile = tile or {"id": TILE_ID, "type": "html", "x": 9, "y": 4, "w": 3, "h": 2, "options": {}}
             tile.setdefault("options", {}).update(html=body, transparent=True)

@@ -44,6 +44,11 @@
                 border: 1px solid rgba(251,191,36,.5); border-radius: 8px; padding: 2px 8px; }
   .sec { font-size: 12px; font-weight: 700; color: #64748b; letter-spacing: .06em; text-transform: uppercase; margin: 2px 2px 0; }
   .open-gal { float: right; font-size: 11px; color: #2dd4bf; letter-spacing: 0; text-transform: none; }
+  .due { color: #f87171 !important; } .left-badge.due { border-color: #f87171; }
+  .xr { display: flex; gap: 8px; align-items: center; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.06); font-size: 12px; color: #e2e8f0; }
+  .xr:first-of-type { border-top: 0; } .xr b { width: 74px; flex: none; color: #fbbf24; } .xr span { flex: 1; min-width: 0; line-height: 1.25; } .xr small { display: block; color: #94a3b8; }
+  .xr img { width: 26px; height: 26px; border-radius: 7px; flex: none; }
+  .pool { background: rgba(255,255,255,.04); border-radius: 10px; padding: 8px; margin-top: 8px; } .pool h4 { margin: 0 0 4px; font-size: 13px; color: #fbbf24; }
   .nofut { font-size: 12px; color: #64748b; margin: 2px 2px 0; }
 
   .fsheet { position: absolute; inset: 0; background: rgba(11,16,21,.97); border: 1px solid rgba(255,255,255,.1); border-radius: 14px; display: none; z-index: 5; }
@@ -99,6 +104,7 @@
 
   const LANG = 'en';         // 'en' or 'it' (add_page.py --lang)
   const REGION = 'NA';       // the game server: 'NA' or 'JP' (add_page.py --region)
+  const FOLLOW = [];         // servants to follow, by name: ['Morgan', 'Oberon'] (add_page.py --follow "Morgan, Oberon")
   const IMG_PROXY = true;    // small copies of the banners through wsrv.nl (add_page.py --no-proxy turns it off)
   const STR = {
     en: { d: 'd', wd: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], from: 'from ', until: 'until ', coming: 'coming',
@@ -109,7 +115,10 @@
       pickup: (s) => 'Rate-up: ' + s, card: { A: 'Arts', B: 'Buster', Q: 'Quick' }, tgt: { aoe: 'AoE', st: 'Single target', sup: 'Support' },
       attr: { human: 'Man', sky: 'Sky', earth: 'Earth', star: 'Star', beast: 'Beast' }, np: 'Noble Phantasm',
       mmTitle: "This week's master missions", mmEnd: 'end in', close: 'Close', loading: 'Loading from Atlas Academy…',
-      failed: 'Atlas Academy did not answer: trying again in 10 minutes.' },
+      failed: 'Atlas Academy did not answer: trying again in 10 minutes.',
+      gssr: 'Guaranteed 5★ summon (GSSR)', pools: (n) => n + ' pools', gssrNote: 'Paid Saint Quartz only. The servants shown are the featured ones.',
+      exp: 'Expected on NA', all: 'all ›', est: (m) => 'estimated, ± ' + m + ' days', estNote: 'Estimated from the JP server with the delay seen in the same season: not announced.',
+      follow: 'Followed', none: 'nothing expected in 12 months', now: 'now', last: 'Last 24 hours' },
     it: { d: 'g', wd: ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'], from: 'dal ', until: 'fino a ', coming: 'in arrivo',
       summons: 'Evocazioni', gallery: 'galleria ›', nofut: 'Nessun banner futuro nei dati del gioco: vengono aggiunti pochi giorni prima che inizino.',
       reset: 'reset giornaliero', mm: 'master mission', camps: 'Campagne', soon: 'In arrivo', startsIn: 'inizia tra', endsIn: 'finisce tra',
@@ -118,7 +127,10 @@
       pickup: (s) => 'Rate-up: ' + s, card: { A: 'Arts', B: 'Buster', Q: 'Quick' }, tgt: { aoe: 'AoE', st: 'Bersaglio singolo', sup: 'Supporto' },
       attr: { human: 'Uomo', sky: 'Cielo', earth: 'Terra', star: 'Stella', beast: 'Bestia' }, np: 'Noble Phantasm',
       mmTitle: 'Master mission della settimana', mmEnd: 'finiscono tra', close: 'Chiudi', loading: 'Carico da Atlas Academy…',
-      failed: 'Atlas Academy non risponde: riprovo tra 10 minuti.' },
+      failed: 'Atlas Academy non risponde: riprovo tra 10 minuti.',
+      gssr: 'Evocazione garantita 5★ (GSSR)', pools: (n) => n + ' pool', gssrNote: 'Solo con Saint Quartz a pagamento. I servant mostrati sono quelli in evidenza.',
+      exp: 'Previsti su NA', all: 'tutti ›', est: (m) => 'stima, ± ' + m + ' giorni', estNote: 'Stima dal server JP con il ritardo visto nella stessa stagione: non annunciato.',
+      follow: 'Seguiti', none: 'niente di previsto in 12 mesi', now: 'adesso', last: 'Ultime 24 ore' },
   };
   const T = STR[LANG] || STR.en;
   // a resized copy (wsrv.nl, public image resizer) for small tiles; the original when that fails or the proxy is off
@@ -128,6 +140,8 @@
     if (im.dataset.orig && im.src !== im.dataset.orig) im.src = im.dataset.orig; else im.style.display = 'none'; }, true);
   const left = (t) => { const s = Math.max(0, t - Date.now() / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
     return d ? d + T.d + ' ' + h + 'h' : h ? h + 'h ' + m + 'm' : m + 'm'; };
+  // an estimate has no hour; the year only when it is not this one
+  const dateOnly = (t) => { const d = new Date(t * 1000); return d.getDate() + '/' + (d.getMonth() + 1) + (d.getFullYear() !== new Date().getFullYear() ? '/' + d.getFullYear() : ''); };
   const day = (t) => { const d = new Date(t * 1000); return T.wd[d.getDay()] + ' ' + d.getDate() + '/' + (d.getMonth() + 1) + ' ' +
     String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
   // a sideways swipe turns the page (NAV: the neighbouring page ids), a vertical drag scrolls a .scroll box with momentum
@@ -185,7 +199,7 @@
   // cut at a word, not in the middle of one
   const cut = (s, n) => s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, '') + '…';
   const japanese = (s) => /[぀-ヿ㐀-鿿＀-￯]/.test(s || '');
-  const mem = { svts: null, svtsAt: 0, events: new Map(), nps: new Map(), mm: null };
+  const mem = { svts: null, svtsAt: 0, jp: null, jpAt: 0, exp: null, events: new Map(), nps: new Map(), mm: null };
 
   const servants = async () => {
     if (!mem.svts || Date.now() - mem.svtsAt > 7 * 864e5) {
@@ -218,9 +232,9 @@
 
   // rate-ups: stone summons open now or within 7 days, not the permanent ones. JP summon names are only in Japanese:
   // pk lists the featured servants' English names, for a title the page can make
-  const gachas = async (now, map, withNp) => {
+  const gachas = async (now, map, withNp, all) => {
     const out = [];
-    for (const g of await atlas('/export/' + REGION + '/nice_gacha.json', 60000)) {
+    for (const g of all) {
       if (g.type !== 'stone' || g.closedAt <= now || g.openedAt > now + 7 * 86400 || g.closedAt - now > 90 * 86400) continue;
       const sv = (g.featuredSvtIds || []).slice(0, 4).map((i) => servant(map, i)).filter(Boolean);
       const name = norm(g.name);
@@ -229,6 +243,102 @@
     }
     if (withNp) for (const g of out) for (const s of g.sv) { const np = await noblePhantasm(s.id); if (np) s.np = np; }
     return out.sort((a, b) => (a.s > now) - (b.s > now) || a.e - b.e);
+  };
+
+  // guaranteed summons (paid quartz): dozens of pools open together and count as one; the beginners' ones last for years
+  const gssrGroups = (all) => {
+    const by = new Map();
+    for (const g of all) if (g.type === 'chargeStone' && g.closedAt - g.openedAt < 60 * 86400) by.set(g.openedAt, [...(by.get(g.openedAt) || []), g]);
+    return [...by.values()].sort((a, b) => a[0].openedAt - b[0].openedAt);
+  };
+  // JP's pools have a fixed vocabulary, put in English (same as fgo-solver's src/events/pools.ts)
+  const POOL = [
+    [/単体攻撃宝具/g, ' Single-target NP '], [/全体攻撃宝具/g, ' AoE NP '], [/補助宝具/g, ' Support NP '],
+    [/Q宝具/g, ' Quick NP '], [/A宝具/g, ' Arts NP '], [/B宝具/g, ' Buster NP '],
+    [/紅/g, ' Red '], [/白/g, ' White '], [/三騎士/g, ' Saber, Archer, Lancer '], [/四騎士/g, ' Rider, Caster, Assassin, Berserker '],
+    [/七騎士/g, ' Standard classes '], [/エクストラⅠ|エクストラI(?!I)/g, ' Extra I '], [/エクストラⅡ|エクストラII/g, ' Extra II '], [/エクストラ|EXTRA/g, ' Extra '],
+    [/セイバー/g, ' Saber '], [/アーチャー/g, ' Archer '], [/ランサー/g, ' Lancer '], [/ライダー/g, ' Rider '],
+    [/キャスター/g, ' Caster '], [/アサシン/g, ' Assassin '], [/バーサーカー/g, ' Berserker '], [/デスティニーオーダー召喚/g, 'Destiny Order '],
+    [/[･・]/g, ' · '], [/[＆&]/g, ' & '], [/[()（）]/g, ' '],
+  ];
+  const poolName = (name) => {
+    if (!/[\u3040-\u30ff\u4e00-\u9fff]/.test(name)) return (/\((.+)\)\s*$/.exec(name) || [])[1] || name.replace(/^.*?Guaranteed Summon:?\s*/, '') || name;
+    let s = name.replace(/^.*福袋召喚\d*/, '').replace(/【([壱弐参肆伍陸漆捌玖])】/g, (_, n) => ' ' + ('壱弐参肆伍陸漆捌玖'.indexOf(n) + 1)).replace(/[①-⑨]/g, (n) => ' ' + ('①②③④⑤⑥⑦⑧⑨'.indexOf(n) + 1));
+    for (const [re, en] of POOL) s = s.replace(re, en);
+    return norm(s.replace(/\s+/g, ' ').trim()) || norm(name);
+  };
+  const poolsOf = (l, map) => l.map((g) => ({ n: poolName(g.name), sv: (g.featuredSvtIds || []).map((i) => servant(map, i)).filter(Boolean) }));
+  const gssrNow = (now, map, all) => gssrGroups(all).filter((l) => l[0].openedAt < now + 7 * 86400 && l.some((g) => g.closedAt > now)).map((l) => ({
+    gssr: true, id: l[0].id, n: T.gssr, s: l[0].openedAt, e: Math.max(...l.map((g) => g.closedAt)), sv: [], pools: poolsOf(l, map),
+    img: STATIC + '/SummonBanners/img_summon_' + l[0].imageId + '.png' }));
+
+  // ---- what NA should get in the next 12 months, from JP: a short version of fgo.rontaro.com/events (src/events/forecast.ts
+  // in Rontaro/fgo-solver, where the estimate is tested against the past). NA uses JP's ids, about two years later.
+  const DAY = 86400, YEAR = 365.25 * DAY;
+  const median = (v) => { const s = [...v].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const delayFor = (start, known) => {
+    for (let back = 0; back <= 2; back++) {   // the delay follows the season: ~730 days in winter, ~700 in summer
+      const near = known.filter((p) => Math.abs(p.jp - (start - back * YEAR)) <= 45 * DAY).map((p) => (p.na - p.jp) / DAY);
+      if (near.length < 3) continue;
+      const d = median(near);
+      return { d: Math.round(d), m: Math.max(10, Math.ceil(median(near.map((x) => Math.abs(x - d))) * 2)) };
+    }
+    return { d: 730, m: 30 };
+  };
+  const forecast = (now, jpE, naE, jpG, naG, map) => {
+    const quest = (e) => /^(eventQuest|warBoard|raid)$/.test(e.type) && e.endedAt - e.startedAt < 60 * DAY;
+    const naEv = new Map(naE.map((e) => [e.id, e.startedAt])), naGa = new Map(naG.map((g) => [g.id, g.openedAt]));
+    const known = jpE.filter((e) => quest(e) && naEv.has(e.id)).map((e) => ({ jp: e.startedAt, na: naEv.get(e.id) }))
+      .filter((p) => p.na - p.jp >= 600 * DAY && p.na - p.jp <= 880 * DAY);
+    const est = (s) => { const x = delayFor(s, known); return { at: s + x.d * DAY, m: x.m }; };
+    const evs = jpE.filter((e) => quest(e) && !naEv.has(e.id) && !/Recollection Quest|Shop|Trial Quest/i.test(e.name) &&
+      (e.type !== 'eventQuest' || (e.warIds || []).length || /Anniversary/i.test(e.name))).map((e) => ({ x: 'ev', sv: [], id: e.id, n: norm(e.name), jp: e.startedAt, len: e.endedAt - e.startedAt, ...est(e.startedAt) }));
+    const stones = jpG.filter((g) => g.type === 'stone'), win = (g) => g.openedAt + '-' + g.closedAt, together = new Map();
+    for (const g of stones) together.set(win(g), (together.get(win(g)) || 0) + 1);
+    const bans = stones.filter((g) => !naGa.has(g.id) && (g.featuredSvtIds || []).length && g.closedAt - g.openedAt < 60 * DAY).map((g) => {
+      const host = evs.find((e) => g.openedAt >= e.jp && g.openedAt < e.jp + e.len);   // with its event, not on its own
+      const sv = g.featuredSvtIds.map((i) => servant(map, i)).filter(Boolean);
+      return { x: 'ga', id: g.id, n: T.pickup([...new Set(sv.map((s) => s.n))].join(', ')), sv, jp: g.openedAt, len: g.closedAt - g.openedAt,
+        ...(host ? { at: g.openedAt + host.at - host.jp, m: host.m } : est(g.openedAt)),
+        rot: /【[日週]替り】/.test(g.name) || together.get(win(g)) > 5 };   // a rotation of many banners: only for the followed servants
+    });
+    // the guaranteed summons follow the calendar: the date NA had for JP's one of a year earlier, plus a year
+    const groups = gssrGroups(jpG), gs = groups.filter((l) => !l.some((g) => naGa.has(g.id))).map((l) => {
+      const s = l[0].openedAt, before = groups.find((o) => Math.abs(s - YEAR - o[0].openedAt) <= 45 * DAY && o.some((g) => naGa.has(g.id)));
+      let when = est(s);
+      if (before) { const d = new Date(naGa.get(before.find((g) => naGa.has(g.id)).id) * 1000); d.setUTCFullYear(d.getUTCFullYear() + 1); when = { at: d.getTime() / 1000, m: 4 }; }
+      return { x: 'gs', id: l[0].id, n: T.gssr, jp: s, len: Math.max(...l.map((g) => g.closedAt)) - s, sv: [], pools: poolsOf(l, map), ...when };
+    });
+    return [...evs, ...bans, ...gs].filter((x) => x.at > now - (x.x === 'ga' ? 0 : 14 * DAY) && x.at < now + 365 * DAY).sort((a, b) => a.at - b.at);
+  };
+  // JP's lists are ~175 KB gzipped: read once a day. On failure the last forecast stays.
+  const expected = async (now, naE, naG) => {
+    if (REGION !== 'NA') return [];
+    if (!mem.jp || Date.now() - mem.jpAt > 864e5) {
+      const [e, g, s] = await Promise.all([atlas('/export/JP/basic_event_lang_en.json', 60000), atlas('/export/JP/nice_gacha.json', 60000), atlas('/export/JP/basic_servant_lang_en.json', 60000)]);
+      const old = now - 1300 * DAY;   // enough for the delay of the same season up to two years back
+      mem.jp = { e: e.filter((x) => x.startedAt > old), g: g.filter((x) => x.openedAt > old), s }; mem.jpAt = Date.now();
+    }
+    // NA's own names where the servant is already out
+    return forecast(now, mem.jp.e, naE, mem.jp.g, naG, new Map([...mem.jp.s.map((x) => [x.id, x]), ...mem.svts]));
+  };
+
+  // the followed servants: every word of the name must be there ("morgan", "altria caster"); the shortest name wins
+  const words = (s) => norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/artoria/g, 'altria').split(/[^a-z0-9]+/).filter(Boolean);
+  const followed = (ga, exp, now) => {
+    const pool = new Map();
+    const add = (s) => { if (!pool.has(s.id)) pool.set(s.id, s); };
+    for (const s of mem.svts.values()) if (s.collectionNo > 0) add(servant(mem.svts, s.id));
+    for (const x of exp) for (const s of x.sv) add(s);
+    return FOLLOW.map((name) => {
+      const w = words(name), hit = [...pool.values()].filter((s) => { const n = words(s.n); return w.length && w.every((y) => n.includes(y)); }).sort((a, b) => a.n.length - b.n.length)[0];
+      if (!hit) return null;
+      const has = (x) => x.sv.some((s) => s.id === hit.id) || (x.pools || []).some((p) => p.sv.some((s) => s.id === hit.id));
+      const real = ga.filter((g) => g.e > now && has(g)).sort((a, b) => a.s - b.s), est = exp.filter((x) => x.x !== 'ev' && has(x));
+      const own = real.find((g) => !g.gssr) || est.find((x) => x.x === 'ga' && !x.rot);
+      const next = own || real[0] || est.find((x) => x.x === 'gs') || est[0];
+      return { sv: hit, next, s: next ? next.s ?? next.at : null, e: next && next.e, m: next && next.m };
+    }).filter(Boolean).sort((a, b) => (a.s ?? Infinity) - (b.s ?? Infinity));
   };
 
   const eventDetail = async (id, map) => {
@@ -254,8 +364,7 @@
     return row;
   };
 
-  const events = async (now, map) => {
-    const list = await atlas('/export/' + REGION + '/basic_event' + EN + '.json', 30000);
+  const events = async (now, map, list) => {
     // running or announced, not the permanent ones (main story, interludes: they end in years)
     const pick = list.filter((e) => e.endedAt > now && e.startedAt < now + 14 * 86400 && e.endedAt - now < 120 * 86400 && EV_TYPES.has(e.type))
       .sort((a, b) => a.endedAt - b.endedAt);
@@ -284,10 +393,15 @@
   // full: events, master missions and rate-ups with Noble Phantasms (the page); otherwise the rate-ups only (the tile)
   const fgoState = async (full) => {
     const now = Date.now() / 1000, map = await servants();
-    const ga = await gachas(now, map, full);
-    if (!full) return { ga, at: Math.floor(now) };
-    const [ev, mm] = await Promise.all([events(now, map), weekly(now).catch((ex) => { console.warn('fgo master missions', ex); return null; })]);
-    return { ev, mm, ga, at: Math.floor(now) };
+    const all = await atlas('/export/' + REGION + '/nice_gacha.json', 60000);
+    // the tile needs the forecast (and so the events list) only to follow servants
+    const list = full || FOLLOW.length ? await atlas('/export/' + REGION + '/basic_event' + EN + '.json', 30000) : [];
+    const ga = [...await gachas(now, map, full, all), ...gssrNow(now, map, all)];
+    if (full || FOLLOW.length) try { mem.exp = await expected(now, list, all); } catch (ex) { console.warn('fgo forecast', ex); }
+    const exp = (mem.exp || []).filter((x) => x.at + x.len > now), fo = followed(ga, exp, now);
+    if (!full) return { ga, fo, at: Math.floor(now) };
+    const [ev, mm] = await Promise.all([events(now, map, list), weekly(now).catch((ex) => { console.warn('fgo master missions', ex); return null; })]);
+    return { ev, mm, ga, exp, fo, at: Math.floor(now) };
   };
 
   // calls show(state) now and after every refresh; a failed refresh is tried again in 10 minutes
@@ -321,13 +435,17 @@
   const ref = (o) => { items.push(o); return ' data-k="' + (items.length - 1) + '"'; };
   // countdowns tick in place; the page is redrawn only when its shape changes (an event or banner starts, the daily
   // reset passes): redrawing every 30 s recreated every picture, which made the page flicker
-  const lt = (t) => '<span class="tl" data-e="' + t + '">' + left(t) + '</span>';
+  // in the last 24 hours a countdown turns red
+  const due = (t) => { const s = t - Date.now() / 1000; return s > 0 && s <= 86400 ? ' due' : ''; };
+  const lt = (t, warn) => '<span class="tl' + (warn ? due(t) : '') + '" data-e="' + t + '"' + (warn ? ' data-w="1"' : '') + '>' + left(t) + '</span>';
   let shapeKey = '';
   const shape = () => { const now = Date.now() / 1000; return fgo ? fgo.ev.map((e) => e.s <= now ? 1 : 0).join('') + '|' +
     (fgo.ga || []).map((g) => g.s > now ? 1 : 0).join('') + '|' + nextReset() : ''; };
   const gcard = (g, now) => '<div class="gc"' + ref({ kind: 'ga', o: g }) + '><img class="im" loading="lazy" src="' + esc(small(g.img)) + '" data-orig="' + esc(g.img) + '">' +
-    (g.s > now ? '<span class="soon">' + T.from + day(g.s) + '</span>' : '<span class="left-badge">⏳ ' + lt(g.e) + '</span>') + '<div class="ft">' +
-    g.sv.map((s) => s.face ? '<img src="' + esc(s.face) + '">' : '').join('') + '<span>' + (g.s > now ? T.coming : T.until + day(g.e)) + '</span></div></div>';
+    (g.s > now ? '<span class="soon">' + T.from + day(g.s) + '</span>' : '<span class="left-badge' + due(g.e) + '">⏳ ' + lt(g.e, 1) + '</span>') + '<div class="ft">' +
+    (g.gssr ? '<b style="font-size:12px">GSSR · ' + T.pools(g.pools.length) + '</b>' : g.sv.map((s) => s.face ? '<img src="' + esc(s.face) + '">' : '').join('')) + '<span>' + (g.s > now ? T.coming : T.until + day(g.e)) + '</span></div></div>';
+  const xrow = (x, now) => '<div class="xr"' + ref({ kind: 'xp', o: x }) + '><b>~ ' + dateOnly(Math.max(x.at, now)) + '</b><span>' + esc(x.n) + '</span>' + x.sv.slice(0, 2).map((s) => s.face ? '<img src="' + esc(s.face) + '">' : '').join('') + '</div>';
+  const poolList = (pools) => '<p class="nod">' + T.gssrNote + '</p>' + pools.map((p, i) => '<div class="pool"><h4>' + esc(japanese(p.n) ? '#' + (i + 1) : p.n) + '</h4>' + faces(p.sv) + '</div>').join('');
   const render = () => {
     if (!fgo) return;
     $('msg').textContent = '';
@@ -339,7 +457,7 @@
     if (main) {
       const sv = (main.sv || [])[0];
       L += '<div class="hero"' + ref({ kind: 'ev', o: main }) + '><img class="bn" src="' + esc(main.b) + '"><div class="in">' + (sv ? art(sv) + ' class="art">' : '') +
-        '<div><h3>' + esc(main.n) + '</h3><div class="cd">' + lt(main.e) + '<small>' + T.until + day(main.e) + '</small></div>' +
+        '<div><h3>' + esc(main.n) + '</h3><div class="cd">' + lt(main.e, 1) + '<small>' + T.until + day(main.e) + '</small></div>' +
         (main.sv || []).slice(0, 2).map((s) => '<div class="sv">' + (s.face ? '<img src="' + esc(s.face) + '">' : '') + '<span>' + esc(s.n) + ' · ' + esc(CLASS(s.cl)) +
           ' <span style="color:#fbbf24">' + STARS(s.r) + '</span></span></div>').join('') +
         ((main.sv || []).length > 2 ? '<div class="sv more">' + T.more(main.sv.length - 2) + '</div>' : '') + '</div></div></div>';
@@ -349,13 +467,17 @@
       (ga.some((g) => g.s > now) ? '' : '<div class="nofut">' + T.nofut + '</div>');
     $('left').innerHTML = L;
     let R = '<div class="rs"><div class="box"><div class="v">' + lt(nextReset()) + '</div><div class="l">' + T.reset + '</div></div>' +
-      (fgo.mm ? '<div class="box"' + ref({ kind: 'mm', o: fgo.mm }) + '><div class="v">' + lt(fgo.mm.e) + '</div><div class="l">' + T.mm + '</div></div>' : '') + '</div>';
+      (fgo.mm ? '<div class="box"' + ref({ kind: 'mm', o: fgo.mm }) + '><div class="v">' + lt(fgo.mm.e, 1) + '</div><div class="l">' + T.mm + '</div></div>' : '') + '</div>';
+    if (fgo.fo.length) R += '<div class="box"><h4>' + T.follow + '</h4>' + fgo.fo.map((f) => '<div class="xr"' + (f.next ? ref({ kind: f.e ? 'ga' : 'xp', o: f.next }) : '') + '><img src="' + esc(f.sv.face || '') + '">' +
+      '<span>' + esc(f.sv.n) + '<small>' + (f.next ? esc(f.next.n) : T.none) + '</small></span><b style="text-align:right">' + (!f.next ? '' : f.s <= now ? T.now : (f.m ? '~ ' : '') + dateOnly(f.s)) + '</b></div>').join('') + '</div>';
     R += quests.filter((e) => e !== main).map((e) => '<div class="ev"' + ref({ kind: 'ev', o: e }) + '><img src="' + esc(e.b) + '"><div><div class="t">' + esc(e.n) + '</div>' +
-      '<div class="w">' + lt(e.e) + '</div></div></div>').join('');
+      '<div class="w">' + lt(e.e, 1) + '</div></div></div>').join('');
     const camps = fgo.ev.filter((e) => !e.b && e.s <= now);
     if (camps.length) R += '<div class="box"><h4>' + T.camps + '</h4>' + camps.map((e) => '<span class="chip"' + ref({ kind: 'ca', o: e }) + '>' + esc(e.n) + '<i>' + lt(e.e) + '</i></span>').join('') + '</div>';
     const soon = fgo.ev.filter((e) => e.s > now);
     if (soon.length) R += '<div class="box"><h4>' + T.soon + '</h4>' + soon.map((e) => '<span class="chip"' + ref({ kind: e.b ? 'ev' : 'ca', o: e }) + '>' + esc(e.n) + '<i>' + T.from + day(e.s) + '</i></span>').join('') + '</div>';
+    const exp = fgo.exp.filter((x) => !x.rot);
+    if (exp.length) R += '<div class="box"><h4>' + T.exp + '<span class="open-gal"' + ref({ kind: 'xl', o: exp }) + '>' + T.all + '</span></h4>' + exp.slice(0, 6).map((x) => xrow(x, now)).join('') + '</div>';
     $('right').innerHTML = R;
   };
   const whenTxt = (o, now) => (o.s > now ? T.startsIn + ' <b>' + left(o.s) + '</b>' : T.endsIn + ' <b>' + left(o.e) + '</b>') + ' · ' + day(o.s) + ' → ' + day(o.e);
@@ -379,6 +501,10 @@
     if (it.kind === 'ca') h = '<h2>' + esc(o.n) + '</h2><div class="when">' + whenTxt(o, now) + '</div><p>' + T.camp + '</p>';
     if (it.kind === 'mm') h = '<h2>' + T.mmTitle + '</h2><div class="when">' + T.mmEnd + ' <b>' + left(o.e) + '</b> · ' + day(o.e) + '</div><ol class="mm" style="margin-top:10px;font-size:14px">' +
       o.l.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ol>';
+    // an estimate: its dates, then the servants or the pools
+    if (it.kind === 'xp') h = '<h2>' + esc(o.n) + '</h2><div class="when"><b>~ ' + dateOnly(o.at) + '</b> · ' + T.est(o.m) + '</div><p class="nod">' + T.estNote + ' JP: ' + dateOnly(o.jp) + ' → ' + dateOnly(o.jp + o.len) + '</p>' +
+      (o.pools ? poolList(o.pools) : arts(o.sv));
+    if (it.kind === 'xl') h = '<h2>' + T.exp + '</h2><p class="nod">' + T.estNote + '</p>' + o.map((x) => xrow(x, now)).join('');
     $('shin').innerHTML = h; $('shin').scrollTop = 0;
     $('sh').classList.add('on');
   };
@@ -388,13 +514,14 @@
     $('glst').innerHTML = ga.map((x, i) => '<div class="it' + (i === sel ? ' on' : '') + '" data-g="' + i + '"><img src="' + esc(small(x.img, 360)) + '" data-orig="' + esc(x.img) + '"><span>' +
       (x.s > now ? T.from + day(x.s) : left(x.e)) + '</span></div>').join('');
     $('gmain').innerHTML = '<img class="big" src="' + esc(g.img) + '"><h2>' + esc(gname(g)) + '</h2><div class="when">' + whenTxt(g, now) + '</div>' +
-      '<div class="sv2">' + g.sv.map((s) => '<div class="c">' + art(s) + '><div class="i"><div class="t">' + esc(s.n) + '</div>' +
+      (g.gssr ? poolList(g.pools) : '') + '<div class="sv2">' + g.sv.map((s) => '<div class="c">' + art(s) + '><div class="i"><div class="t">' + esc(s.n) + '</div>' +
         '<div class="k">' + esc(CLASS(s.cl)) + ' · <span style="color:#fbbf24">' + STARS(s.r) + '</span></div>' + npInfo(s) + '</div></div>').join('') + '</div>';
     $('gmain').scrollTop = 0;
     $('gal').classList.add('on');
   };
   $('glst').addEventListener('click', (e) => { const t = e.target.closest('[data-g]'); if (t && !dragged()) gallery(+t.dataset.g); });
   $('galx').addEventListener('click', () => $('gal').classList.remove('on'));
+  $('shin').addEventListener('click', (e) => { const t = e.target.closest('[data-k]'); if (t && !dragged()) sheet(items[+t.dataset.k]); });
   $('shx').addEventListener('click', () => $('sh').classList.remove('on'));
   document.querySelector('.wrap').addEventListener('click', (e) => {
     if (dragged()) return;
@@ -416,5 +543,5 @@
   fgoLive(true, (s) => { fgo = s; render(); if (wanted >= 0) { gallery(wanted); wanted = -1; } },
     () => { if (!fgo) $('msg').textContent = T.failed; });
   setInterval(() => { if (shape() !== shapeKey && !$('sh').classList.contains('on')) render();
-    else document.querySelectorAll('.tl').forEach((el) => { el.textContent = left(+el.dataset.e); }); }, 30000);
+    else document.querySelectorAll('.tl').forEach((el) => { el.textContent = left(+el.dataset.e); if (el.dataset.w) el.classList.toggle('due', !!due(+el.dataset.e)); }); }, 30000);
 </script>

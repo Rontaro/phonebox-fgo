@@ -12,6 +12,10 @@ straight from the phone.
 - **the Home tile** (3 × 2): the rate-ups open now, cross-fading every 6 s, with the featured servants' faces and the
   time left. A tap opens the page, on that banner's gallery.
 
+- **guaranteed summons (GSSR)** open or announced, with every pool; **expected on NA** (NA only): events, rate-ups and
+  GSSR of the next 12 months, estimated from the JP server; the **servants you follow** (`--follow`), with their next
+  rate-up, on the page and on the tile. A countdown turns red in its last 24 hours.
+
 Text in English or Italian.
 
 **JP**: servant names are in English (Atlas Academy's translations), and so are most events and campaigns. Summon
@@ -29,6 +33,7 @@ The widgets fetch from `api.atlasacademy.io`, which allows any origin (CORS `*`)
 | servants: names, classes, stats, faces (`export/NA/basic_servant.json`) | once a week | ~45 KB |
 | one event's details (`nice/NA/event/<id>`) | once per event | ~2–20 KB |
 | a featured servant's Noble Phantasm (`nice/NA/NP/<id>`), page only | once per servant | < 1 KB |
+| JP's events, banners and servants, for the estimates (page; tile only with `--follow`) | once a day | ~235 KB |
 | master missions (`export/NA/nice_master_mission.json`) | once a week | ~135 KB |
 
 With `--region JP` the same files come from `JP` (the exports with English names, `*_lang_en.json`).
@@ -46,6 +51,7 @@ On the PC where PhoneBox runs (Python 3.8+, nothing else):
 ```sh
 python add_page.py              # English
 python add_page.py --lang it    # Italian
+python add_page.py --follow "Morgan, Oberon"  # servants to follow; repeat it at every run
 python add_page.py --region JP  # the JP server (default NA); combine with --lang
 ```
 

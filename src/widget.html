@@ -12,6 +12,9 @@
   .s .cap img { width: 26px; height: 26px; border-radius: 7px; border: 1px solid rgba(255,255,255,.3); }
   .s .cap span { margin-left: auto; font-size: 13px; font-weight: 800; color: #fbbf24; text-shadow: 0 1px 3px #000; }
   .tag { position: absolute; left: 7px; top: 6px; font-size: 10px; font-weight: 800; letter-spacing: .06em; color: #fff; background: rgba(0,0,0,.55); border-radius: 6px; padding: 1px 6px; }
+  .due { color: #f87171 !important; }
+  .nx { position: absolute; left: 6px; right: 6px; top: 24px; display: flex; align-items: center; gap: 6px; font-size: 12px; color: #fff; background: rgba(0,0,0,.6); border-radius: 9px; padding: 3px 7px 3px 3px; }
+  .nx img { width: 24px; height: 24px; border-radius: 6px; } .nx span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .nx b { color: #fbbf24; }
   .dots { position: absolute; right: 8px; top: 8px; display: flex; gap: 4px; } .dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.4); } .dots i.on { background: #fbbf24; }
 </style>
 <div id="w"></div>
@@ -25,21 +28,23 @@
   let list = [], i = 0, sig = '';
   const draw = () => {
     const w = document.getElementById('w');
-    if (!list.length) { w.innerHTML = ''; return; }
+    // the next followed servant, over whatever banner is shown
+    const nx = next ? '<div class="nx"><img src="' + esc(next.sv.face || '') + '"><span>' + esc(next.sv.n) + '</span><b>' + (next.s <= Date.now() / 1000 ? T.now : (next.m ? '~ ' + Math.ceil((next.s - Date.now() / 1000) / 86400) + T.d : left(next.s))) + '</b></div>' : '';
+    if (!list.length) { w.innerHTML = nx ? '<div class="s on"></div>' + nx : ''; return; }
     w.innerHTML = list.map((g, k) => '<div class="s' + (k === i ? ' on' : '') + '"><img class="bg" src="' + esc(small(g.img)) + '" data-orig="' + esc(g.img) + '"><span class="tag">FGO · RATE-UP</span>' +
-      '<div class="cap">' + g.sv.map((s) => s.face ? '<img src="' + esc(s.face) + '">' : '').join('') + '<span class="lt" data-e="' + g.e + '">' + left(g.e) + '</span></div></div>').join('') +
-      (list.length > 1 ? '<div class="dots">' + list.map((_, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join('') + '</div>' : '');
+      '<div class="cap">' + g.sv.map((s) => s.face ? '<img src="' + esc(s.face) + '">' : '').join('') + '<span class="lt' + (g.e - Date.now() / 1000 <= 86400 ? ' due' : '') + '" data-e="' + g.e + '">' + left(g.e) + '</span></div></div>').join('') +
+      (list.length > 1 ? '<div class="dots">' + list.map((_, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join('') + '</div>' : '') + nx;
   };
   const step = () => { if (list.length < 2) return; i = (i + 1) % list.length;
     document.querySelectorAll('.s').forEach((el, k) => el.classList.toggle('on', k === i));
     document.querySelectorAll('.dots i').forEach((el, k) => el.classList.toggle('on', k === i)); };
   // only the banners open now; the list is rechecked every minute, so one that closes drops out between refreshes
-  let all = [];
-  const pick = () => { const now = Date.now() / 1000, l = all.filter((g) => g.s <= now && g.e > now), s = JSON.stringify(l);
+  let all = [], next = null;
+  const pick = () => { const now = Date.now() / 1000, l = all.filter((g) => g.s <= now && g.e > now), s = JSON.stringify([l, next, next && left(next.s)]);
     if (s === sig) return; sig = s; list = l; i = 0; draw(); };
-  fgoLive(false, (st) => { all = st.ga; pick(); });
+  fgoLive(false, (st) => { all = st.ga; next = st.fo.find((f) => f.next) || null; pick(); });
   setInterval(step, 6000);
-  setInterval(() => { pick(); document.querySelectorAll('.lt').forEach((el) => { el.textContent = left(+el.dataset.e); }); }, 60000);
+  setInterval(() => { pick(); document.querySelectorAll('.lt').forEach((el) => { el.textContent = left(+el.dataset.e); el.classList.toggle('due', el.dataset.e - Date.now() / 1000 <= 86400); }); }, 60000);
   // the gallery index goes through the fgo-open shortcut (a push the page reads); without it the panel ignores the run
   document.addEventListener('click', () => { if (list.length) phonebox.run('fgo-open', all.indexOf(list[i]) + 1); setTimeout(() => phonebox.goto(PAGE), 150); });
 </script>
